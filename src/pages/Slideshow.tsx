@@ -32,35 +32,29 @@ const Slideshow = () => {
     effectDuration: 0.8
   });
 
-  // Build default manifest URL from env if available
-  const DEFAULT_IMAGE_MANIFEST = (import.meta as any).env?.VITE_UPLOADS_PUBLIC_BASE
+  // Default URLs: prefer ENV, otherwise fixed fallback
+  const DEFAULT_ENV_MANIFEST = (import.meta as any).env?.VITE_UPLOADS_PUBLIC_BASE
     ? `${((import.meta as any).env.VITE_UPLOADS_PUBLIC_BASE as string).replace(/\/$/, "")}/manifest.json`
     : "";
+  const DEFAULT_FALLBACK_URL = "https://tonbandleipzig.de/tonband/uploads/2025/Slideshow/";
 
   useEffect(() => {
     const savedSettings = localStorage.getItem("slideshowSettings");
     if (savedSettings) {
       const parsed = JSON.parse(savedSettings);
-      // If no URL stored and env default exists, apply it
-      if (!parsed.imageUrl && DEFAULT_IMAGE_MANIFEST) {
-        const next = { ...parsed, imageUrl: DEFAULT_IMAGE_MANIFEST } as SlideshowSettings;
-        setSettings(next);
-        fetchImages(next.imageUrl);
-        return;
-      }
-      setSettings(parsed);
-      if (parsed.imageUrl) {
-        fetchImages(parsed.imageUrl);
-      }
+      const imageUrl: string = (parsed.imageUrl && String(parsed.imageUrl).trim().length > 0)
+        ? parsed.imageUrl
+        : (DEFAULT_ENV_MANIFEST || DEFAULT_FALLBACK_URL);
+      const next: SlideshowSettings = { ...parsed, imageUrl };
+      setSettings(next);
+      if (imageUrl) fetchImages(imageUrl);
       return;
     }
 
-    // No saved settings: fall back to env default if provided
-    if (DEFAULT_IMAGE_MANIFEST) {
-      const next = { imageUrl: DEFAULT_IMAGE_MANIFEST, speed: 5, effect: "fade" as TransitionEffect };
-      setSettings(next);
-      fetchImages(next.imageUrl);
-    }
+    const imageUrl = DEFAULT_ENV_MANIFEST || DEFAULT_FALLBACK_URL;
+    const next: SlideshowSettings = { imageUrl, speed: 5, effect: "fade" } as SlideshowSettings;
+    setSettings(next);
+    if (imageUrl) fetchImages(imageUrl);
   }, []);
 
   useEffect(() => {
@@ -382,15 +376,13 @@ const Slideshow = () => {
   return (
   <div className="min-h-screen bg-background relative overflow-hidden">
     {/* Header with Controls */}
-    <div className="fixed top-0 left-0 right-0 z-50">
-      <div className="p-6">
-        <div className="flex items-center justify-end max-w-7xl mx-auto">
-          <div className="flex gap-3">
+    <div className="fixed top-0 left-0 right-0 z-50 pointer-events-none">
+      <div className="absolute top-4 left-1/2 -translate-x-1/2 flex items-center justify-center gap-3">
             <Button
               onClick={() => setIsPlaying(!isPlaying)}
               size="icon"
               variant="secondary"
-              className="backdrop-blur-sm bg-card/50 border border-border hover:bg-card/70 opacity-0 hover:opacity-100 transition-opacity duration-300"
+              className="pointer-events-auto backdrop-blur-sm bg-card/50 border border-border hover:bg-card/70 opacity-0 hover:opacity-100 transition-opacity duration-300"
             >
               {isPlaying ? (
                 <Pause className="h-4 w-4" />
@@ -402,12 +394,10 @@ const Slideshow = () => {
               onClick={() => navigate("/settings")}
               size="icon"
               variant="secondary"
-              className="backdrop-blur-sm bg-card/50 border border-border hover:bg-card/70 opacity-0 hover:opacity-100 transition-opacity duration-300"
+              className="pointer-events-auto backdrop-blur-sm bg-card/50 border border-border hover:bg-card/70 opacity-0 hover:opacity-100 transition-opacity duration-300"
             >
               <Settings className="h-4 w-4" />
             </Button>
-          </div>
-        </div>
       </div>
     </div>
 
