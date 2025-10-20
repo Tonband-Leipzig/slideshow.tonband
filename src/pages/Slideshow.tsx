@@ -4,7 +4,18 @@ import { Button } from "@/components/ui/button";
 import { Settings, Pause, Play } from "lucide-react";
 import { toast } from "sonner";
 
-type TransitionEffect = "fade" | "slide" | "zoom" | "blur" | "blur2";
+type TransitionEffect =
+  | "fade"
+  | "slide"
+  | "zoom"
+  | "blur"
+  | "blur2"
+  | "blurZoom"
+  | "blurUp"
+  | "brightFade"
+  | "tiltIn"
+  | "desaturateIn"
+  | "contrastPopIn";
 
 interface SlideshowSettings {
   imageUrl: string;
@@ -31,6 +42,45 @@ const Slideshow = () => {
     noUpscale: false,
     effectDuration: 0.8
   });
+
+  // Performance-Tuning Konstanten
+  const MAX_MARQUEE_IMAGES = 80; // harte Obergrenze für DOM/Animation
+  const BASELINE_ITEMS = 60; // Basis für Geschwindigkeits-Skalierung
+
+  // Deterministische Shuffle-Funktion (pro Spalte/Zeile anderer Seed)
+  const seededShuffle = (arr: string[], seed: number) => {
+    const a = arr.slice();
+    let s = seed >>> 0;
+    const rand = () => {
+      // xorshift32
+      s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 0xFFFFFFFF;
+    };
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+
+  // Hilfsfunktionen für größenabhängige Berechnung (Slider gesteuert)
+  const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+  const getMarqueeBasePct = () => clamp(Number((settings as any).marqueeItemBase ?? 90), 30, 200);
+  const computeMarqueeWidthPct = (colIdx: number, idx: number) => {
+    const base = getMarqueeBasePct(); // Prozentbreite
+    const step = 8; // Variation in %
+    const variant = (idx + colIdx) % 3; // 0..2
+    const width = base + (variant - 1) * step; // -step, 0, +step
+    return clamp(width, 30, 200);
+  };
+  const computeMarqueeHeightVh = (rowIdx: number, idx: number) => {
+    // Ausgangsbasis 22vh entspricht ~90% base -> skaliere proportional
+    const basePct = getMarqueeBasePct();
+    const baseVh = 22 * (basePct / 90);
+    const variant = (idx + rowIdx) % 4; // 0..3
+    const stepVh = baseVh * 0.22; // 22% Variation
+    const h = baseVh + (variant - 1.5) * stepVh; // symmetrisch um base
+    return clamp(h, 6, 60);
+  };
 
   // Default URLs: prefer ENV, otherwise fixed fallback
   const DEFAULT_ENV_MANIFEST = (import.meta as any).env?.VITE_UPLOADS_PUBLIC_BASE
@@ -62,6 +112,26 @@ const Slideshow = () => {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  // Marquee: Preload größerer Batches, aber begrenzt
+  useEffect(() => {
+    if (!(settings as any).marqueeEnabled || images.length === 0) return;
+    const toPreload = images.slice(0, Math.min(images.length, MAX_MARQUEE_IMAGES));
+    // Preload nacheinander, aber ohne zu blockieren
+    let idx = 0;
+    let canceled = false;
+    const pump = () => {
+      if (canceled || idx >= toPreload.length) return;
+      const img = new Image();
+      img.decoding = 'async' as any;
+      img.loading = 'eager' as any;
+      img.src = toPreload[idx++];
+      // kleine Pause, um Mainthread nicht zu fluten
+      setTimeout(pump, 0);
+    };
+    pump();
+    return () => { canceled = true; };
+  }, [(settings as any).marqueeEnabled, images]);
 
   const fetchImages = async (url: string) => {
     try {
@@ -297,6 +367,18 @@ const Slideshow = () => {
         return "animate-blur-in";
       case "blur2":
         return "animate-blur-cross";
+      case "blurZoom":
+        return "animate-blur-zoom-in";
+      case "blurUp":
+        return "animate-blur-up-in";
+      case "brightFade":
+        return "animate-bright-fade-in";
+      case "tiltIn":
+        return "animate-tilt-in";
+      case "desaturateIn":
+        return "animate-desaturate-in";
+      case "contrastPopIn":
+        return "animate-contrast-pop-in";
       default:
         return "animate-fade-in";
     }
@@ -371,45 +453,124 @@ const Slideshow = () => {
 
     {/* Image Display */}
     {images.length > 0 ? (
-      <div className="relative w-full h-screen flex items-center justify-center overflow-hidden bg-black">
-        {/* Logo unten rechts */}
-        <img
-          src="/Logo_ton.band_weiss.png"
-          alt="ton.band"
-          className="absolute bottom-8 right-8 h-36 opacity-80 z-10"
-        />
-        {(settings as any).bgBlurFill && (
+      (settings as any).marqueeEnabled ? (
+        <div className="relative w-full h-screen overflow-hidden bg-black">
+          {/* Logo unten rechts */}
           <img
-            src={images[currentIndex]}
-            alt=""
-            aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover blur-2xl opacity-50 scale-105"
+            src="/Logo_ton.band_weiss.png"
+            alt="ton.band"
+            className="absolute bottom-8 right-8 h-36 opacity-80 z-10"
           />
-        )}
-        {/* Vorheriges Bild (blendet aus) */}
-        {prevIndex !== null && prevIndex !== currentIndex && (
-            <img
-              key={`prev-${prevIndex}`}
-              src={images[prevIndex]}
-              alt=""
-              className={`absolute inset-0 ${getFitClass()} animate-fade-out`}
-              style={{ animationDuration: `${(settings as any).effectDuration ?? 0.8}s`, zIndex: 1 }}
-            />
+          {/* Marquee Layout: vertikal (Spalten) oder horizontal (Zeilen) */}
+          {((settings as any).marqueeDirection ?? 'vertical') === 'vertical' ? (
+            <div className="absolute inset-0 flex items-stretch justify-center gap-8 px-8 marquee-column">
+              {Array.from({ length: Math.max(1, (settings as any).marqueeColumns ?? 3) }).map((_, colIdx) => {
+                const base = Math.max(10, Number((settings as any).marqueeSpeed ?? 50));
+                const vary = (colIdx % 3) * 6;
+                const limited = images.slice(0, Math.min(images.length, MAX_MARQUEE_IMAGES));
+                const shuffled = seededShuffle(limited, 113 * (colIdx + 1));
+                const dup = shuffled.concat(shuffled);
+                const duration = (base + vary) * Math.max(1, dup.length / BASELINE_ITEMS);
+                return (
+                  <div
+                    key={`col-${colIdx}`}
+                    className="relative h-full w-[22vw] min-w-[220px] max-w-[360px]"
+                    style={{ ["--marquee-duration" as any]: `${duration}s` }}
+                  >
+                    <div className="animate-marquee-up absolute top-0 left-0 right-0 will-change-transform" style={{ transform: 'translateZ(0)' }}>
+                      {dup.map((src, idx) => (
+                        <div key={`col-${colIdx}-img-${idx}`} className="mb-6 flex items-center justify-center">
+                          <img
+                            src={src}
+                            alt=""
+                            className="w-full h-auto object-cover rounded-lg shadow-md marquee-item"
+                            style={{ width: `${computeMarqueeWidthPct(colIdx, idx)}%` }}
+                            loading={idx < 10 ? 'eager' : 'lazy'}
+                            decoding="async"
+                            fetchPriority={idx < 6 ? ('high' as any) : ('low' as any)}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="absolute inset-0 flex flex-col items-stretch justify-center gap-8 py-8 marquee-row">
+              {Array.from({ length: Math.max(1, (settings as any).marqueeColumns ?? 3) }).map((_, rowIdx) => {
+                const base = Math.max(10, Number((settings as any).marqueeSpeed ?? 50));
+                const vary = (rowIdx % 3) * 6;
+                const limited = images.slice(0, Math.min(images.length, MAX_MARQUEE_IMAGES));
+                const shuffled = seededShuffle(limited, 971 * (rowIdx + 1));
+                const dup = shuffled.concat(shuffled);
+                const duration = (base + vary) * Math.max(1, dup.length / BASELINE_ITEMS);
+                return (
+                  <div key={`row-${rowIdx}`} className="relative w-full">
+                    <div
+                      className="animate-marquee-left flex items-center gap-6 will-change-transform"
+                      style={{ ["--marquee-duration" as any]: `${duration}s`, transform: 'translateZ(0)', width: '200%' }}
+                    >
+                      {dup.map((src, idx) => (
+                        <img
+                          key={`row-${rowIdx}-img-${idx}`}
+                          src={src}
+                          alt=""
+                          className="object-cover rounded-lg shadow-md marquee-item"
+                          style={{ height: `${computeMarqueeHeightVh(rowIdx, idx)}vh` }}
+                          loading={idx < 12 ? 'eager' : 'lazy'}
+                          decoding="async"
+                          fetchPriority={idx < 6 ? ('high' as any) : ('low' as any)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
-          {/* Aktuelles Bild (blendet ein) */}
-          <img
-            key={currentIndex}
-            src={images[currentIndex]}
-            alt={`Slide ${currentIndex + 1}`}
-            className={`absolute inset-0 ${getFitClass()} ${getAnimationClass()}`}
-            style={{ animationDuration: `${(settings as any).effectDuration ?? 0.8}s`, zIndex: 2 }}
-            onLoad={(e) => {
-              const img = e.currentTarget as HTMLImageElement;
-              setNatural({ w: img.naturalWidth, h: img.naturalHeight });
-            }}
-          />
         </div>
       ) : (
+        <div className="relative w-full h-screen flex items-center justify-center overflow-hidden bg-black">
+          {/* Logo unten rechts */}
+          <img
+            src="/Logo_ton.band_weiss.png"
+            alt="ton.band"
+            className="absolute bottom-8 right-8 h-36 opacity-80 z-10"
+          />
+          {(settings as any).bgBlurFill && (
+            <img
+              src={images[currentIndex]}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover blur-2xl opacity-50 scale-105"
+            />
+          )}
+          {/* Vorheriges Bild (blendet aus) */}
+          {prevIndex !== null && prevIndex !== currentIndex && (
+              <img
+                key={`prev-${prevIndex}`}
+                src={images[prevIndex]}
+                alt=""
+                className={`absolute inset-0 ${getFitClass()} animate-fade-out`}
+                style={{ animationDuration: `${(settings as any).effectDuration ?? 0.8}s`, zIndex: 1 }}
+              />
+            )}
+            {/* Aktuelles Bild (blendet ein) */}
+            <img
+              key={currentIndex}
+              src={images[currentIndex]}
+              alt={`Slide ${currentIndex + 1}`}
+              className={`absolute inset-0 ${getFitClass()} ${getAnimationClass()}`}
+              style={{ animationDuration: `${(settings as any).effectDuration ?? 0.8}s`, zIndex: 2 }}
+              onLoad={(e) => {
+                const img = e.currentTarget as HTMLImageElement;
+                setNatural({ w: img.naturalWidth, h: img.naturalHeight });
+              }}
+            />
+          </div>
+      )
+    ) : (
         <div className="w-full h-screen flex items-center justify-center">
           <div className="text-center space-y-4">
             <div className="animate-pulse text-primary text-xl">Lade Bilder...</div>

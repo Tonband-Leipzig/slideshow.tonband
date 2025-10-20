@@ -89,3 +89,143 @@ All colors MUST be HSL.
     animation: fade-out var(--animation-duration, 0.8s) ease-in-out forwards;
   }
 }
+
+@layer utilities {
+  @keyframes blur-zoom-in {
+    0% {
+      opacity: 0;
+      filter: blur(18px);
+      transform: scale(1.06);
+    }
+    100% {
+      opacity: 1;
+      filter: blur(0);
+      transform: scale(1);
+    }
+  }
+
+  .animate-blur-zoom-in {
+    animation: blur-zoom-in var(--animation-duration, 0.8s) ease-out;
+  }
+
+  @keyframes blur-up-in {
+    0% {
+      opacity: 0;
+      filter: blur(14px);
+      transform: translateY(10px);
+    }
+    100% {
+      opacity: 1;
+      filter: blur(0);
+      transform: translateY(0);
+    }
+  }
+
+  .animate-blur-up-in {
+    animation: blur-up-in var(--animation-duration, 0.8s) ease-out;
+  }
+
+  @keyframes bright-fade-in {
+    0% {
+      opacity: 0;
+      filter: brightness(1.4) blur(10px);
+    }
+    100% {
+      opacity: 1;
+      filter: brightness(1) blur(0);
+    }
+  }
+
+  .animate-bright-fade-in {
+    animation: bright-fade-in var(--animation-duration, 0.8s) ease-out;
+  }
+}
+
+@layer utilities {
+  /* Tilt-In: leichter 3D-Kipp-Effekt mit Aufrichten */
+  @keyframes tilt-in {
+    0% {
+      opacity: 0;
+      transform: perspective(1000px) rotateX(8deg) rotateZ(-1.5deg) translateY(12px) scale(0.995);
+      filter: blur(4px);
+      transform-origin: 50% 20%;
+    }
+    100% {
+      opacity: 1;
+      transform: perspective(1000px) rotateX(0) rotateZ(0) translateY(0) scale(1);
+      filter: blur(0);
+    }
+  }
+  .animate-tilt-in { animation: tilt-in var(--animation-duration, 0.9s) cubic-bezier(0.2, 0.6, 0.2, 1); }
+
+  /* Desaturate-In: von Graustufen zu voller Farbe */
+  @keyframes desaturate-in {
+    0% { opacity: 0; filter: grayscale(100%) saturate(0.5) brightness(1.05) blur(0.5px); }
+    100% { opacity: 1; filter: grayscale(0) saturate(1) brightness(1) blur(0); }
+  }
+  .animate-desaturate-in { animation: desaturate-in var(--animation-duration, 0.9s) ease-out; }
+
+  /* Contrast-Pop-In: leichter Pop mit Kontrast-/Helligkeitsanpassung */
+  @keyframes contrast-pop-in {
+    0% {
+      opacity: 0;
+      transform: scale(0.985);
+      filter: contrast(0.8) brightness(1.15);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.008);
+      filter: contrast(1.08) brightness(1);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+      filter: contrast(1) brightness(1);
+    }
+  }
+  .animate-contrast-pop-in { animation: contrast-pop-in var(--animation-duration, 0.85s) cubic-bezier(0.22, 0.61, 0.36, 1); }
+}
+
+@layer utilities {
+  @keyframes marquee-up {
+    0% { transform: translate3d(0, 0, 0); }
+    100% { transform: translate3d(0, -50%, 0); }
+  }
+
+  .marquee-column {
+    mask-image: linear-gradient(180deg, transparent, black 10%, black 90%, transparent);
+    -webkit-mask-image: linear-gradient(180deg, transparent, black 10%, black 90%, transparent);
+    will-change: transform;
+  }
+
+  .animate-marquee-up {
+    animation: marquee-up var(--marquee-duration, 60s) linear infinite;
+    will-change: transform;
+    backface-visibility: hidden;
+    transform: translateZ(0);
+  }
+
+  /* Horizontal marquee (leftward) */
+  @keyframes marquee-left {
+    0% { transform: translate3d(0, 0, 0); }
+    100% { transform: translate3d(-50%, 0, 0); }
+  }
+
+  .marquee-row {
+    mask-image: linear-gradient(90deg, transparent, black 10%, black 90%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, black 10%, black 90%, transparent);
+    will-change: transform;
+  }
+
+  .animate-marquee-left {
+    animation: marquee-left var(--marquee-duration, 60s) linear infinite;
+    will-change: transform;
+    backface-visibility: hidden;
+    transform: translateZ(0);
+  }
+
+  .marquee-item {
+    will-change: transform, filter;
+    backface-visibility: hidden;
+  }
+}

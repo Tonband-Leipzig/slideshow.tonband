@@ -8,7 +8,18 @@ import { Card } from "@/components/ui/card";
 import { ArrowLeft, Save } from "lucide-react";
 import { toast } from "sonner";
 
-type TransitionEffect = "fade" | "slide" | "zoom" | "blur" | "blur2";
+type TransitionEffect =
+  | "fade"
+  | "slide"
+  | "zoom"
+  | "blur"
+  | "blur2"
+  | "blurZoom"
+  | "blurUp"
+  | "brightFade"
+  | "tiltIn"
+  | "desaturateIn"
+  | "contrastPopIn";
 
 interface SlideshowSettings {
   imageUrl: string;
@@ -19,19 +30,29 @@ interface SlideshowSettings {
   effectDuration?: number; // in Sekunden
   bgBlurFill?: boolean;
   maxUpscale?: number; // 1.0 = keine Vergrößerung, >1 erlaubt
+  marqueeEnabled?: boolean;
+  marqueeColumns?: number;
+  marqueeSpeed?: number; // Sekunden pro halbe Strecke (Loop)
+  marqueeDirection?: "vertical" | "horizontal";
+  marqueeItemBase?: number; // Basis-Bildgröße in Prozent (50-150)
 }
 
 const Settings = () => {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<SlideshowSettings>({
-    imageUrl: "https://tonbandleipzig.de/tonband/uploads/2025/Slideshow/",
+    imageUrl: "https://www.tonbandleipzig.de/tonband/uploads/2025/Slideshow/",
     speed: 5,
     effect: "fade",
     fillWindow: false,
     noUpscale: false,
     effectDuration: 0.8,
     bgBlurFill: false,
-    maxUpscale: 1.8
+    maxUpscale: 1.8,
+    marqueeEnabled: false,
+    marqueeColumns: 3,
+    marqueeSpeed: 50,
+    marqueeDirection: "vertical",
+    marqueeItemBase: 90
   });
 
   useEffect(() => {
@@ -68,7 +89,13 @@ const Settings = () => {
     { value: "slide" as TransitionEffect, label: "Einsliden", description: "Bilder gleiten von der Seite" },
     { value: "zoom" as TransitionEffect, label: "Zoom", description: "Vergrößerungseffekt" },
     { value: "blur" as TransitionEffect, label: "Blur", description: "Weichzeichner-Effekt" },
-    { value: "blur2" as TransitionEffect, label: "Cross-Blur", description: "Bilder verschmelzen mit Blur" }
+    { value: "blur2" as TransitionEffect, label: "Cross-Blur", description: "Bilder verschmelzen mit Blur" },
+    { value: "blurZoom" as TransitionEffect, label: "Blur + Zoom", description: "Weichzeichner mit leichtem Zoom-In" },
+    { value: "blurUp" as TransitionEffect, label: "Blur Up", description: "Weichzeichner und sanftes Hochfahren" },
+    { value: "brightFade" as TransitionEffect, label: "Bright Fade", description: "Helles Einblenden mit sanftem Abdimmen" },
+    { value: "tiltIn" as TransitionEffect, label: "Tilt In", description: "Leichter 3D-Kipp-Effekt mit Aufrichten" },
+    { value: "desaturateIn" as TransitionEffect, label: "Desaturate In", description: "Von Graustufen zu voller Farbe" },
+    { value: "contrastPopIn" as TransitionEffect, label: "Contrast Pop", description: "Kontrast-/Helligkeits-Pop mit kleinem Scale" }
   ];
 
   return (
@@ -175,6 +202,101 @@ const Settings = () => {
                   </button>
                 ))}
               </div>
+            </div>
+          </Card>
+
+          {/* Marquee (mehrere Bilder automatisch scrollend) */}
+          <Card className="p-6 border-border bg-card backdrop-blur-sm">
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <input
+                  id="marqueeEnabled"
+                  type="checkbox"
+                  checked={!!settings.marqueeEnabled}
+                  onChange={(e) => setSettings({ ...settings, marqueeEnabled: e.target.checked })}
+                  className="h-4 w-4"
+                />
+                <Label htmlFor="marqueeEnabled" className="text-lg font-semibold">Marquee Modus (mehrere Bilder)</Label>
+              </div>
+              <div className="flex flex-wrap items-center gap-4 -mt-1">
+                <div className="flex items-center gap-2">
+                  <input
+                    id="dir-vertical"
+                    type="radio"
+                    name="marqueeDirection"
+                    checked={(settings.marqueeDirection ?? 'vertical') === 'vertical'}
+                    onChange={() => setSettings({ ...settings, marqueeDirection: 'vertical' })}
+                  />
+                  <Label htmlFor="dir-vertical">Vertikal</Label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="dir-horizontal"
+                    type="radio"
+                    name="marqueeDirection"
+                    checked={(settings.marqueeDirection ?? 'vertical') === 'horizontal'}
+                    onChange={() => setSettings({ ...settings, marqueeDirection: 'horizontal' })}
+                  />
+                  <Label htmlFor="dir-horizontal">Horizontal</Label>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Vertikal: Bilder laufen von unten nach oben. Horizontal: von rechts nach links.
+              </p>
+              <div className="pt-2">
+                <Label htmlFor="marqueeColumns" className="text-sm font-medium">
+                  {(settings.marqueeDirection ?? 'vertical') === 'vertical' ? 'Spalten' : 'Zeilen'}: {settings.marqueeColumns ?? 3}
+                </Label>
+                <Slider
+                  id="marqueeColumns"
+                  min={1}
+                  max={5}
+                  step={1}
+                  value={[settings.marqueeColumns ?? 3]}
+                  onValueChange={(v) => setSettings({ ...settings, marqueeColumns: v[0] })}
+                />
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>1</span>
+                  <span>5</span>
+                </div>
+              </div>
+              <div className="pt-2">
+                <Label htmlFor="marqueeItemBase" className="text-sm font-medium">
+                  Bildgröße: {(settings.marqueeItemBase ?? 90)}%
+                </Label>
+                <Slider
+                  id="marqueeItemBase"
+                  min={50}
+                  max={150}
+                  step={5}
+                  value={[settings.marqueeItemBase ?? 90]}
+                  onValueChange={(v) => setSettings({ ...settings, marqueeItemBase: v[0] })}
+                />
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>Kleiner (50%)</span>
+                  <span>Größer (150%)</span>
+                </div>
+              </div>
+              <div className="pt-2">
+                <Label htmlFor="marqueeSpeed" className="text-sm font-medium">
+                  Geschwindigkeit: {(settings.marqueeSpeed ?? 50)}s
+                </Label>
+                <Slider
+                  id="marqueeSpeed"
+                  min={15}
+                  max={120}
+                  step={5}
+                  value={[settings.marqueeSpeed ?? 50]}
+                  onValueChange={(v) => setSettings({ ...settings, marqueeSpeed: v[0] })}
+                />
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>Schnell (15s)</span>
+                  <span>Langsam (120s)</span>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Hinweis: Im Marquee-Modus wird die normale Einzelbild-Animation überlagert.
+              </p>
             </div>
           </Card>
 

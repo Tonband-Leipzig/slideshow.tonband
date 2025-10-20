@@ -1,73 +1,65 @@
-# Welcome to your Lovable project
+# Foto Slideshow (Vite + React + TypeScript)
 
-## Project info
+Moderne, konfigurierbare Slideshow mit weichen Übergängen (Fade, Slide, Zoom, Blur, Cross-Blur), Preloading und responsive Darstellung.
 
-**URL**: https://lovable.dev/projects/f06b0145-d7c8-4eef-8341-ce2c08fa967b
+## Features
 
-## How can I edit this code?
+- Übergangseffekte: `fade`, `slide`, `zoom`, `blur`, `blur2 (Cross-Blur)`
+- Zwei-Ebenen-Rendering für nahtlose Wechsel (kein schwarzer Hintergrund)
+- Preload der nächsten Bilder
+- Einstellungsseite mit Geschwindigkeit, Effekt, Füll-Optionen
+- Logo-Einblendung unten rechts (anpassbar)
 
-There are several ways of editing your application.
+## Schnellstart
 
-**Use Lovable**
-
-Simply visit the [Lovable Project](https://lovable.dev/projects/f06b0145-d7c8-4eef-8341-ce2c08fa967b) and start prompting.
-
-Changes made via Lovable will be committed automatically to this repo.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
+```bash
 npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+Öffne anschließend die App im Browser (Standard: http://localhost:8080).
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+## Standard-Quelle
 
-**Use GitHub Codespaces**
+Ohne gespeicherte Einstellungen nutzt die App automatisch:
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+```
+https://www.tonbandleipzig.de/tonband/uploads/2025/Slideshow/
+```
 
-## What technologies are used for this project?
+Du kannst in den `Einstellungen` jederzeit eine eigene Quelle setzen.
 
-This project is built with:
+## Umgebung (optional)
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+Die App funktioniert ohne Environment-Variablen. Optional nutzbar:
 
-## How can I deploy this project?
+- `VITE_UPLOADS_PUBLIC_BASE` – Basis-URL für Uploads
+- `VITE_GALLERY_API_URL` – Galerie-API (z. B. Proxy in Dev)
+- `VITE_SERVER_BASE_URL` – Server-Basis für API-Fallbacks
 
-Simply open [Lovable](https://lovable.dev/projects/f06b0145-d7c8-4eef-8341-ce2c08fa967b) and click on Share -> Publish.
+## Build
 
-## Can I connect a custom domain to my Lovable project?
+```bash
+npm run build
+```
 
-Yes, you can!
+Ergebnis liegt in `dist/`.
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+## Deploy (Vercel)
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+- SPA-Rewrite in `vercel.json` vorhanden:
+
+```json
+{
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/" }
+  ]
+}
+```
+
+Sorgt dafür, dass Deep Links wie `/settings` funktionieren.
+
+## Hinweise
+
+- Favicon/OG-/Twitter-Bild: `public/Logo_ton.band_weiss.png`
+- Header-Buttons (Play/Settings) erscheinen oben mittig (hover sichtbar).
