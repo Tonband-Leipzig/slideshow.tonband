@@ -451,25 +451,29 @@ const Slideshow = () => {
       </div>
     </div>
 
-    {/* Image Display */}
-    {images.length > 0 ? (
-      (settings as any).marqueeEnabled ? (
-        <div className="relative w-full h-screen overflow-hidden bg-black">
-          {/* Logo unten rechts */}
-          <img
-            src="/Logo_ton.band_weiss.png"
-            alt="ton.band"
-            className="absolute bottom-8 right-8 h-36 opacity-80 z-10"
-          />
-          {/* Marquee Layout: vertikal (Spalten) oder horizontal (Zeilen) */}
-          {((settings as any).marqueeDirection ?? 'vertical') === 'vertical' ? (
-            <div className="absolute inset-0 flex items-stretch justify-center gap-8 px-8 marquee-column">
-              {Array.from({ length: Math.max(1, (settings as any).marqueeColumns ?? 3) }).map((_, colIdx) => {
+  {/* Image Display */}
+  {images.length > 0 ? (
+    (settings as any).marqueeEnabled ? (
+      <div className="relative w-full h-screen overflow-hidden bg-black">
+        {/* Logo unten rechts */}
+        <img
+          src="/Logo_ton.band_weiss.png"
+          alt="ton.band"
+          className="absolute bottom-8 right-8 h-36 opacity-80 z-10"
+        />
+        {/* Marquee Layout: vertikal (Spalten) oder horizontal (Zeilen) */}
+        {((settings as any).marqueeDirection ?? 'vertical') === 'vertical' ? (
+          <div className="absolute inset-0 flex items-stretch justify-center gap-8 px-8 marquee-column">
+            {(() => {
+              const cols = Math.max(1, (settings as any).marqueeColumns ?? 3);
+              const limited = images.slice(0, Math.min(images.length, MAX_MARQUEE_IMAGES));
+              const baseShuffled = seededShuffle(limited, 777);
+              return Array.from({ length: cols }).map((_, colIdx) => {
                 const base = Math.max(10, Number((settings as any).marqueeSpeed ?? 50));
                 const vary = (colIdx % 3) * 6;
-                const limited = images.slice(0, Math.min(images.length, MAX_MARQUEE_IMAGES));
-                const shuffled = seededShuffle(limited, 113 * (colIdx + 1));
-                const dup = shuffled.concat(shuffled);
+                const offset = (Math.floor((colIdx / cols) * baseShuffled.length) + (colIdx * 7)) % baseShuffled.length;
+                const rotated = baseShuffled.slice(offset).concat(baseShuffled.slice(0, offset));
+                const dup = rotated.concat(rotated);
                 const duration = (base + vary) * Math.max(1, dup.length / BASELINE_ITEMS);
                 return (
                   <div
@@ -494,39 +498,46 @@ const Slideshow = () => {
                     </div>
                   </div>
                 );
-              })}
-            </div>
-          ) : (
+              });
+            })()}
+          </div>
+        ) : (
             <div className="absolute inset-0 flex flex-col items-stretch justify-center gap-8 py-8 marquee-row">
-              {Array.from({ length: Math.max(1, (settings as any).marqueeColumns ?? 3) }).map((_, rowIdx) => {
-                const base = Math.max(10, Number((settings as any).marqueeSpeed ?? 50));
-                const vary = (rowIdx % 3) * 6;
+              {(() => {
+                const rows = Math.max(1, (settings as any).marqueeColumns ?? 3);
                 const limited = images.slice(0, Math.min(images.length, MAX_MARQUEE_IMAGES));
-                const shuffled = seededShuffle(limited, 971 * (rowIdx + 1));
-                const dup = shuffled.concat(shuffled);
-                const duration = (base + vary) * Math.max(1, dup.length / BASELINE_ITEMS);
-                return (
-                  <div key={`row-${rowIdx}`} className="relative w-full">
-                    <div
-                      className="animate-marquee-left flex items-center gap-6 will-change-transform"
-                      style={{ ["--marquee-duration" as any]: `${duration}s`, transform: 'translateZ(0)', width: '200%' }}
-                    >
-                      {dup.map((src, idx) => (
-                        <img
-                          key={`row-${rowIdx}-img-${idx}`}
-                          src={src}
-                          alt=""
-                          className="object-cover rounded-lg shadow-md marquee-item"
-                          style={{ height: `${computeMarqueeHeightVh(rowIdx, idx)}vh` }}
-                          loading={idx < 12 ? 'eager' : 'lazy'}
-                          decoding="async"
-                          fetchPriority={idx < 6 ? ('high' as any) : ('low' as any)}
-                        />
-                      ))}
+                const baseShuffled = seededShuffle(limited, 1337);
+                return Array.from({ length: rows }).map((_, rowIdx) => {
+                  const base = Math.max(10, Number((settings as any).marqueeSpeed ?? 50));
+                  const vary = (rowIdx % 3) * 6;
+                  // Rotationsversatz pro Zeile zur Entkopplung nebeneinander liegender Bilder
+                  const offset = (Math.floor((rowIdx / rows) * baseShuffled.length) + (rowIdx * 11)) % baseShuffled.length;
+                  const rotated = baseShuffled.slice(offset).concat(baseShuffled.slice(0, offset));
+                  const dup = rotated.concat(rotated);
+                  const duration = (base + vary) * Math.max(1, dup.length / BASELINE_ITEMS);
+                  return (
+                    <div key={`row-${rowIdx}`} className="relative w-full">
+                      <div
+                        className="animate-marquee-left flex items-center gap-6 will-change-transform"
+                        style={{ ["--marquee-duration" as any]: `${duration}s`, transform: 'translateZ(0)', width: '200%' }}
+                      >
+                        {dup.map((src, idx) => (
+                          <img
+                            key={`row-${rowIdx}-img-${idx}`}
+                            src={src}
+                            alt=""
+                            className="object-cover rounded-lg shadow-md marquee-item"
+                            style={{ height: `${computeMarqueeHeightVh(rowIdx, idx)}vh` }}
+                            loading={idx < 12 ? 'eager' : 'lazy'}
+                            decoding="async"
+                            fetchPriority={idx < 6 ? ('high' as any) : ('low' as any)}
+                          />
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                });
+              })()}
             </div>
           )}
         </div>
@@ -578,8 +589,8 @@ const Slideshow = () => {
         </div>
       )}
 
-      {/* Image Counter */}
-      {images.length > 0 && (
+      {/* Image Counter (ausgeblendet im Marquee-Modus) */}
+      {images.length > 0 && !(settings as any).marqueeEnabled && (
         <div className="absolute bottom-6 left-0 right-0 text-center">
           <div className="inline-block px-4 py-2 backdrop-blur-sm bg-card/50 border border-border rounded-full text-sm text-muted-foreground">
             {currentIndex + 1} / {images.length}

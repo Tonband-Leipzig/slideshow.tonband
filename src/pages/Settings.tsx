@@ -49,8 +49,8 @@ const Settings = () => {
     bgBlurFill: false,
     maxUpscale: 1.8,
     marqueeEnabled: false,
-    marqueeColumns: 3,
-    marqueeSpeed: 50,
+    marqueeColumns: 6,
+    marqueeSpeed: 120,
     marqueeDirection: "vertical",
     marqueeItemBase: 90
   });
@@ -250,14 +250,14 @@ const Settings = () => {
                 <Slider
                   id="marqueeColumns"
                   min={1}
-                  max={5}
+                  max={6}
                   step={1}
                   value={[settings.marqueeColumns ?? 3]}
                   onValueChange={(v) => setSettings({ ...settings, marqueeColumns: v[0] })}
                 />
                 <div className="flex justify-between text-xs text-muted-foreground">
                   <span>1</span>
-                  <span>5</span>
+                  <span>6</span>
                 </div>
               </div>
               <div className="pt-2">
@@ -279,19 +279,19 @@ const Settings = () => {
               </div>
               <div className="pt-2">
                 <Label htmlFor="marqueeSpeed" className="text-sm font-medium">
-                  Geschwindigkeit: {(settings.marqueeSpeed ?? 50)}s
+                  Geschwindigkeit: {(settings.marqueeSpeed ?? 120)}s
                 </Label>
                 <Slider
                   id="marqueeSpeed"
-                  min={15}
-                  max={120}
-                  step={5}
-                  value={[settings.marqueeSpeed ?? 50]}
+                  min={30}
+                  max={300}
+                  step={10}
+                  value={[settings.marqueeSpeed ?? 120]}
                   onValueChange={(v) => setSettings({ ...settings, marqueeSpeed: v[0] })}
                 />
                 <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>Schnell (15s)</span>
-                  <span>Langsam (120s)</span>
+                  <span>Schnell (30s)</span>
+                  <span>Sehr langsam (300s)</span>
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
