@@ -24,7 +24,7 @@ interface SlideshowSettings {
 const Settings = () => {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<SlideshowSettings>({
-    imageUrl: "",
+    imageUrl: "https://tonbandleipzig.de/tonband/uploads/2025/Slideshow/",
     speed: 5,
     effect: "fade",
     fillWindow: false,

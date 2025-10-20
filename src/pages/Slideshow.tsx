@@ -36,7 +36,7 @@ const Slideshow = () => {
   const DEFAULT_ENV_MANIFEST = (import.meta as any).env?.VITE_UPLOADS_PUBLIC_BASE
     ? `${((import.meta as any).env.VITE_UPLOADS_PUBLIC_BASE as string).replace(/\/$/, "")}/manifest.json`
     : "";
-  const DEFAULT_FALLBACK_URL = "https://tonbandleipzig.de/tonband/uploads/2025/Slideshow/";
+  const DEFAULT_FALLBACK_URL = "https://www.tonbandleipzig.de/tonband/uploads/2025/Slideshow/";
 
   useEffect(() => {
     const savedSettings = localStorage.getItem("slideshowSettings");
@@ -327,46 +327,14 @@ const Slideshow = () => {
   if (images.length === 0 && settings.imageUrl) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-6">
-        <div className="text-center space-y-6 max-w-3xl">
-          <h1 className="text-4xl font-bold bg-gradient-primary bg-clip-text text-transparent">
-            CORS-Problem (301 Redirect)
-          </h1>
-          <div className="space-y-4 text-left bg-card/50 backdrop-blur-sm border border-border rounded-lg p-6">
-            <p className="text-muted-foreground">
-              Die URL <span className="text-primary font-mono break-all">{settings.imageUrl}</span> macht einen 301 Redirect und verliert dabei die CORS-Header.
-            </p>
-            <div className="space-y-3">
-              <p className="font-semibold text-foreground">Checke folgende Punkte:</p>
-              <div className="space-y-3 text-sm">
-                <div className="bg-background/50 p-3 rounded border border-border/50">
-                  <p className="font-semibold text-foreground mb-1">✅ URL-Format prüfen:</p>
-                  <ul className="list-disc list-inside space-y-1 text-muted-foreground ml-2">
-                    <li>Verwendet <code className="text-primary">https://</code> (nicht http://)</li>
-                    <li>Endet mit <code className="text-primary">/</code> bei Verzeichnissen</li>
-                    <li>Korrekte www/non-www Version (wie in Browser-Adresszeile)</li>
-                  </ul>
-                </div>
-                <div className="bg-background/50 p-3 rounded border border-border/50">
-                  <p className="font-semibold text-foreground mb-1">⚙️ Server-Konfiguration:</p>
-                  <ul className="list-disc list-inside space-y-1 text-muted-foreground ml-2">
-                    <li><code className="text-primary">mod_headers</code> muss aktiviert sein</li>
-                    <li>.htaccess in korrektem Verzeichnis</li>
-                    <li>AllowOverride All für .htaccess</li>
-                  </ul>
-                </div>
-                <div className="bg-background/50 p-3 rounded border border-border/50">
-                  <p className="font-semibold text-foreground mb-1">🔍 Browser-Konsole öffnen (F12):</p>
-                  <p className="text-muted-foreground ml-2">Die Logs zeigen die genaue Anfrage-URL und Fehlerdetails</p>
-                </div>
-              </div>
-            </div>
-          </div>
-          <Button 
-            onClick={() => navigate("/settings")}
-            className="bg-gradient-primary hover:opacity-90 transition-opacity"
-          >
-            <Settings className="mr-2 h-4 w-4" />
-            URL anpassen
+        <div className="text-center space-y-6 max-w-2xl">
+          <h1 className="text-4xl font-bold bg-gradient-primary bg-clip-text text-transparent">Quelle lädt nicht</h1>
+          <p className="text-muted-foreground">
+            Aktuelle Quelle:
+            <span className="text-primary font-mono break-all ml-2">{settings.imageUrl}</span>
+          </p>
+          <Button onClick={() => navigate("/settings")} className="bg-gradient-primary hover:opacity-90 transition-opacity">
+            <Settings className="mr-2 h-4 w-4" /> Quelle ändern
           </Button>
         </div>
       </div>
