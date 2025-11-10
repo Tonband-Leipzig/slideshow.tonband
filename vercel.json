@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/gallery-api/(.*)", "destination": "https://tonbandleipzig.de/tonband/Slideshow/$1" },
+    { "source": "/gallery-api/(.*)", "destination": "https://www.tonbandleipzig.de/tonband/Slideshow/$1" },
     { "source": "/uploads/(.*)", "destination": "https://www.tonbandleipzig.de/tonband/uploads/$1" },
     { "source": "/(.*)", "destination": "/" }
   ]
