@@ -184,17 +184,24 @@ const Slideshow = () => {
 
         // Decide API mode: structured galleries list vs simple folder listing
         const usesSimpleFolderApi = /list-images\.php(\?|$)/.test(baseApiUrl);
+        // Decide proxied mode first
+        const isDev = (import.meta as any).env?.DEV;
+        const proxiedApi = !!(galleryApiUrlEnv && galleryApiUrlEnv.startsWith('/'));
+        if (proxiedApi) {
+          // In proxied mode, always serve uploads via same origin path
+          derivedUploadsBaseNoSlash = '/uploads';
+        }
+        // Build folder parameter
+        let folderParam = trimmedUrl;
+        if (proxiedApi && rel != null) {
+          // Reconstruct as relative: '/uploads/<rel>'
+          folderParam = `${derivedUploadsBaseNoSlash}/${rel}`.replace(/\/+/, '/');
+        }
         const apiUrl = usesSimpleFolderApi
-          ? `${baseApiUrl}${baseApiUrl.includes('?') ? '&' : '?'}folder=${encodeURIComponent(trimmedUrl)}`
+          ? `${baseApiUrl}${baseApiUrl.includes('?') ? '&' : '?'}folder=${encodeURIComponent(folderParam)}`
           : baseApiUrl;
 
         console.log('🔍 Using Gallery API:', apiUrl);
-        // If in dev and API is proxied (starts with '/'), also route images through the proxy
-        const isDev = (import.meta as any).env?.DEV;
-        const proxiedApi = galleryApiUrlEnv && galleryApiUrlEnv.startsWith('/');
-        if (isDev && proxiedApi) {
-          derivedUploadsBaseNoSlash = '/uploads';
-        }
         console.log('ℹ️ Derived uploads base:', derivedUploadsBaseNoSlash);
         console.log('ℹ️ Relative path parts:', parts);
         const res = await fetch(apiUrl, { headers: token ? { Authorization: `Bearer ${token}` } : undefined });

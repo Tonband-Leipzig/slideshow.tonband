@@ -8,6 +8,13 @@ export default defineConfig(({ mode }) => ({
     host: "::",
     port: 8080,
     proxy: {
+      // Proxy Gallery API to remote server to avoid CORS in development
+      "/gallery-api/": {
+        target: "https://www.tonbandleipzig.de/tonband/Slideshow/",
+        changeOrigin: true,
+        secure: false,
+        rewrite: (path) => path.replace(/^\/gallery-api\//, ""),
+      },
       // Proxy API requests to remote server to avoid CORS in development
       "/api/": {
         target: process.env.VITE_GALLERY_API_URL || process.env.VITE_SERVER_BASE_URL || "",
@@ -17,7 +24,10 @@ export default defineConfig(({ mode }) => ({
       },
       // Proxy uploads (images) to remote server to avoid CORS in development
       "/uploads/": {
-        target: process.env.VITE_UPLOADS_PUBLIC_BASE || "",
+        // If env is relative (starts with '/'), fall back to production host for dev proxy
+        target: (process.env.VITE_UPLOADS_PUBLIC_BASE && !process.env.VITE_UPLOADS_PUBLIC_BASE.startsWith('/'))
+          ? process.env.VITE_UPLOADS_PUBLIC_BASE
+          : "https://www.tonbandleipzig.de/tonband/uploads/",
         changeOrigin: true,
         secure: false,
         rewrite: (path) => path.replace(/^\/uploads\//, ""),
