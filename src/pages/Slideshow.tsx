@@ -86,7 +86,7 @@ const Slideshow = () => {
   const DEFAULT_ENV_MANIFEST = (import.meta as any).env?.VITE_UPLOADS_PUBLIC_BASE
     ? `${((import.meta as any).env.VITE_UPLOADS_PUBLIC_BASE as string).replace(/\/$/, "")}/manifest.json`
     : "";
-  const DEFAULT_FALLBACK_URL = "https://www.tonbandleipzig.de/tonband/uploads/2025/Slideshow/";
+  const DEFAULT_FALLBACK_URL = "https://tonbandleipzig.de/tonband/uploads/2025/Slideshow/";
 
   useEffect(() => {
     const savedSettings = localStorage.getItem("slideshowSettings");
