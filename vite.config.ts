@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => ({
     proxy: {
       // Proxy Gallery API to remote server to avoid CORS in development
       "/gallery-api/": {
-        target: "https://www.tonbandleipzig.de/tonband/Slideshow/",
+        target: "https://tonbandleipzig.de/tonband/Slideshow/",
         changeOrigin: true,
         secure: false,
         rewrite: (path) => path.replace(/^\/gallery-api\//, ""),
@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => ({
         // If env is relative (starts with '/'), fall back to production host for dev proxy
         target: (process.env.VITE_UPLOADS_PUBLIC_BASE && !process.env.VITE_UPLOADS_PUBLIC_BASE.startsWith('/'))
           ? process.env.VITE_UPLOADS_PUBLIC_BASE
-          : "https://www.tonbandleipzig.de/tonband/uploads/",
+          : "https://tonbandleipzig.de/tonband/uploads/",
         changeOrigin: true,
         secure: false,
         rewrite: (path) => path.replace(/^\/uploads\//, ""),
