@@ -35,12 +35,19 @@ interface SlideshowSettings {
   marqueeSpeed?: number; // Sekunden pro halbe Strecke (Loop)
   marqueeDirection?: "vertical" | "horizontal";
   marqueeItemBase?: number; // Basis-Bildgröße in Prozent (50-150)
+  logoUrl?: string;
+  logoIntervalMinutes?: number; // alle X Minuten Logo-Overlay
+  logoEffect?: "none" | "zoomGlow" | "pulseGlow";
+  logoDurationSeconds?: number; // wie lange Logo sichtbar ist
+  logoAnimationSeconds?: number; // Dauer der Logo-Animation
+  logoBackgroundOpacity?: number; // 0-100, Deckkraft des Hintergrunds
+  logoEasing?: "linear" | "easeIn" | "easeOut" | "easeInOut";
 }
 
 const Settings = () => {
   const navigate = useNavigate();
   const [settings, setSettings] = useState<SlideshowSettings>({
-    imageUrl: "https://www.tonbandleipzig.de/tonband/uploads/2025/Slideshow/",
+    imageUrl: "https://tonbandleipzig.de/tonband/uploads/2025/Slideshow/",
     speed: 5,
     effect: "fade",
     fillWindow: false,
@@ -52,17 +59,35 @@ const Settings = () => {
     marqueeColumns: 6,
     marqueeSpeed: 120,
     marqueeDirection: "vertical",
-    marqueeItemBase: 90
+    marqueeItemBase: 90,
+    logoUrl: "",
+    logoIntervalMinutes: 5,
+    logoEffect: "zoomGlow",
+    logoDurationSeconds: 8,
+    logoAnimationSeconds: 1.8,
+    logoBackgroundOpacity: 95,
+    logoEasing: "easeInOut",
   });
 
   useEffect(() => {
-    const savedSettings = localStorage.getItem("slideshowSettings");
-    if (savedSettings) {
-      setSettings(JSON.parse(savedSettings));
-    }
+    const load = async () => {
+      try {
+        const base = ((import.meta as any).env?.VITE_SERVER_BASE_URL as string | undefined)?.replace(/\/$/, "") ?? "";
+        const url = base + "/Slideshow/get-settings.php";
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && typeof data === "object") {
+          setSettings((prev) => ({ ...prev, ...(data as Partial<SlideshowSettings>) }));
+        }
+      } catch (e) {
+        console.error("Failed to load slideshow settings from server", e);
+      }
+    };
+    load();
   }, []);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const trimmedUrl = settings.imageUrl.trim();
     if (!trimmedUrl) {
       toast.error("Bitte gib eine URL ein");
@@ -76,12 +101,29 @@ const Settings = () => {
       return;
     }
 
-    localStorage.setItem(
-      "slideshowSettings",
-      JSON.stringify({ ...settings, imageUrl: trimmedUrl })
-    );
-    toast.success("Einstellungen gespeichert");
-    navigate("/");
+    try {
+      const base = ((import.meta as any).env?.VITE_SERVER_BASE_URL as string | undefined)?.replace(/\/$/, "") ?? "";
+      const url = base + "/Slideshow/save-settings.php";
+
+      const payload: SlideshowSettings = { ...settings, imageUrl: trimmedUrl };
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        toast.error("Server konnte Einstellungen nicht speichern");
+        return;
+      }
+
+      toast.success("Einstellungen gespeichert");
+      navigate("/");
+    } catch (e) {
+      console.error("Failed to save slideshow settings", e);
+      toast.error("Fehler beim Speichern der Einstellungen");
+    }
   };
 
   const effects = [
@@ -297,6 +339,227 @@ const Settings = () => {
               <p className="text-xs text-muted-foreground">
                 Hinweis: Im Marquee-Modus wird die normale Einzelbild-Animation überlagert.
               </p>
+            </div>
+          </Card>
+
+          {/* Logo-Overlay */}
+          <Card className="p-6 border-border bg-card backdrop-blur-sm">
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="logoUrl" className="text-lg font-semibold">
+                  Logo-Overlay
+                </Label>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Optionales Logo, das in regelmäßigen Abständen als Overlay eingeblendet wird.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="logoUrl" className="text-sm font-medium">
+                  Logo-URL
+                </Label>
+                <Input
+                  id="logoUrl"
+                  type="url"
+                  placeholder="https://example.com/logo.png"
+                  value={settings.logoUrl ?? ""}
+                  onChange={(e) => setSettings({ ...settings, logoUrl: e.target.value })}
+                  className="bg-background border-border"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="logoInterval" className="text-sm font-medium">
+                  Intervall
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Alle {settings.logoIntervalMinutes ?? 5} Minuten wird das Logo kurz eingeblendet.
+                </p>
+                <Slider
+                  id="logoInterval"
+                  min={1}
+                  max={30}
+                  step={1}
+                  value={[settings.logoIntervalMinutes ?? 5]}
+                  onValueChange={(v) => setSettings({ ...settings, logoIntervalMinutes: v[0] })}
+                  className="py-2"
+                />
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>1 Minute</span>
+                  <span>30 Minuten</span>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">
+                  Effekt
+                </Label>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSettings({ ...settings, logoEffect: "none" })}
+                    className={`px-3 py-2 rounded-md border text-sm transition-all ${
+                      (settings.logoEffect ?? "zoomGlow") === "none"
+                        ? "border-primary bg-primary/10 shadow-glow"
+                        : "border-border bg-background hover:border-primary/50"
+                    }`}
+                  >
+                    Kein Effekt
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSettings({ ...settings, logoEffect: "zoomGlow" })}
+                    className={`px-3 py-2 rounded-md border text-sm transition-all ${
+                      (settings.logoEffect ?? "zoomGlow") === "zoomGlow"
+                        ? "border-primary bg-primary/10 shadow-glow"
+                        : "border-border bg-background hover:border-primary/50"
+                    }`}
+                  >
+                    Zoom + Glow
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSettings({ ...settings, logoEffect: "pulseGlow" })}
+                    className={`px-3 py-2 rounded-md border text-sm transition-all ${
+                      (settings.logoEffect ?? "zoomGlow") === "pulseGlow"
+                        ? "border-primary bg-primary/10 shadow-glow"
+                        : "border-border bg-background hover:border-primary/50"
+                    }`}
+                  >
+                    Pulsierendes Glow
+                  </button>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="logoDuration" className="text-sm font-medium">
+                  Sichtbarkeitsdauer
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Logo bleibt ca. {settings.logoDurationSeconds ?? 8}s sichtbar.
+                </p>
+                <Slider
+                  id="logoDuration"
+                  min={2}
+                  max={60}
+                  step={1}
+                  value={[settings.logoDurationSeconds ?? 8]}
+                  onValueChange={(v) => setSettings({ ...settings, logoDurationSeconds: v[0] })}
+                  className="py-2"
+                />
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>2s</span>
+                  <span>60s</span>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="logoAnimation" className="text-sm font-medium">
+                  Animationsgeschwindigkeit
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Dauer der Ein-/Ausblend-Animation: {(settings.logoAnimationSeconds ?? 1.8).toFixed(1)}s
+                </p>
+                <Slider
+                  id="logoAnimation"
+                  min={0.3}
+                  max={6}
+                  step={0.1}
+                  value={[settings.logoAnimationSeconds ?? 1.8]}
+                  onValueChange={(v) => setSettings({ ...settings, logoAnimationSeconds: v[0] })}
+                  className="py-2"
+                />
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>Schnell</span>
+                  <span>Sehr langsam</span>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="logoBackgroundOpacity" className="text-sm font-medium">
+                  Hintergrund-Deckkraft
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  0% = komplett durchsichtig, 100% = voll schwarz.
+                </p>
+                <Slider
+                  id="logoBackgroundOpacity"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={[settings.logoBackgroundOpacity ?? 95]}
+                  onValueChange={(v) => setSettings({ ...settings, logoBackgroundOpacity: v[0] })}
+                  className="py-2"
+                />
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>0%</span>
+                  <span>100%</span>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">
+                  Animationskurve
+                </Label>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setSettings({ ...settings, logoEasing: "linear" })}
+                    className={`px-3 py-2 rounded-md border transition-all ${
+                      (settings.logoEasing ?? "easeInOut") === "linear"
+                        ? "border-primary bg-primary/10 shadow-glow"
+                        : "border-border bg-background hover:border-primary/50"
+                    }`}
+                  >
+                    Linear
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSettings({ ...settings, logoEasing: "easeIn" })}
+                    className={`px-3 py-2 rounded-md border transition-all ${
+                      (settings.logoEasing ?? "easeInOut") === "easeIn"
+                        ? "border-primary bg-primary/10 shadow-glow"
+                        : "border-border bg-background hover:border-primary/50"
+                    }`}
+                  >
+                    Ease-In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSettings({ ...settings, logoEasing: "easeOut" })}
+                    className={`px-3 py-2 rounded-md border transition-all ${
+                      (settings.logoEasing ?? "easeInOut") === "easeOut"
+                        ? "border-primary bg-primary/10 shadow-glow"
+                        : "border-border bg-background hover:border-primary/50"
+                    }`}
+                  >
+                    Ease-Out
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSettings({ ...settings, logoEasing: "easeInOut" })}
+                    className={`px-3 py-2 rounded-md border transition-all ${
+                      (settings.logoEasing ?? "easeInOut") === "easeInOut"
+                        ? "border-primary bg-primary/10 shadow-glow"
+                        : "border-border bg-background hover:border-primary/50"
+                    }`}
+                  >
+                    Ease-In-Out
+                  </button>
+                </div>
+              </div>
+              <div className="mt-4">
+                <Label className="text-sm font-medium mb-2 block">Vorschau</Label>
+                <div className="relative w-full h-40 rounded-lg border border-dashed border-border bg-black flex items-center justify-center overflow-hidden">
+                  {settings.logoUrl ? (
+                    <img
+                      src={settings.logoUrl}
+                      alt="Logo Vorschau"
+                      className={`max-h-full max-w-full object-contain drop-shadow-[0_0_30px_rgba(255,255,255,0.8)] ${
+                        (settings.logoEffect ?? "zoomGlow") === "pulseGlow" ? "animate-pulse" : "animate-zoom-in"
+                      }`}
+                      style={{ animationDuration: `${(settings.logoAnimationSeconds ?? 1.8)}s` }}
+                    />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      Noch kein Logo gesetzt
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
           </Card>
 

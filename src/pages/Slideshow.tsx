@@ -24,6 +24,20 @@ interface SlideshowSettings {
   fillWindow?: boolean;
   noUpscale?: boolean;
   effectDuration?: number; // in Sekunden
+  bgBlurFill?: boolean;
+  maxUpscale?: number;
+  marqueeEnabled?: boolean;
+  marqueeColumns?: number;
+  marqueeSpeed?: number;
+  marqueeDirection?: "vertical" | "horizontal";
+  marqueeItemBase?: number;
+  logoUrl?: string;
+  logoIntervalMinutes?: number;
+  logoEffect?: "none" | "zoomGlow" | "pulseGlow";
+  logoDurationSeconds?: number;
+  logoAnimationSeconds?: number;
+  logoBackgroundOpacity?: number;
+  logoEasing?: "linear" | "easeIn" | "easeOut" | "easeInOut";
 }
 
 const Slideshow = () => {
@@ -34,6 +48,7 @@ const Slideshow = () => {
   const [isPlaying, setIsPlaying] = useState(true);
   const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: window.innerWidth, h: window.innerHeight });
   const [natural, setNatural] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+  const [showLogoOverlay, setShowLogoOverlay] = useState(false);
   const [settings, setSettings] = useState<SlideshowSettings>({
     imageUrl: "",
     speed: 5,
@@ -89,22 +104,43 @@ const Slideshow = () => {
   const DEFAULT_FALLBACK_URL = "https://tonbandleipzig.de/tonband/uploads/2025/Slideshow/";
 
   useEffect(() => {
-    const savedSettings = localStorage.getItem("slideshowSettings");
-    if (savedSettings) {
-      const parsed = JSON.parse(savedSettings);
-      const imageUrl: string = (parsed.imageUrl && String(parsed.imageUrl).trim().length > 0)
-        ? parsed.imageUrl
-        : (DEFAULT_ENV_MANIFEST || DEFAULT_FALLBACK_URL);
-      const next: SlideshowSettings = { ...parsed, imageUrl };
-      setSettings(next);
-      if (imageUrl) fetchImages(imageUrl);
-      return;
-    }
+    const load = async () => {
+      try {
+        const base = ((import.meta as any).env?.VITE_SERVER_BASE_URL as string | undefined)?.replace(/\/$/, "") ?? "";
+        const url = base + "/Slideshow/get-settings.php";
+        const res = await fetch(url, { cache: "no-store" });
 
-    const imageUrl = DEFAULT_ENV_MANIFEST || DEFAULT_FALLBACK_URL;
-    const next: SlideshowSettings = { imageUrl, speed: 5, effect: "fade" } as SlideshowSettings;
-    setSettings(next);
-    if (imageUrl) fetchImages(imageUrl);
+        let loaded: Partial<SlideshowSettings> = {};
+        if (res.ok) {
+          const data = await res.json();
+          if (data && typeof data === "object") {
+            loaded = data as Partial<SlideshowSettings>;
+          }
+        }
+
+        const imageUrl = (loaded.imageUrl && String(loaded.imageUrl).trim().length > 0)
+          ? String(loaded.imageUrl)
+          : (DEFAULT_ENV_MANIFEST || DEFAULT_FALLBACK_URL);
+
+        const next: SlideshowSettings = {
+          imageUrl,
+          speed: 5,
+          effect: "fade",
+          ...loaded,
+        } as SlideshowSettings;
+
+        setSettings(next);
+        if (imageUrl) fetchImages(imageUrl);
+      } catch (e) {
+        console.error("Failed to load slideshow settings from server", e);
+        const imageUrl = DEFAULT_ENV_MANIFEST || DEFAULT_FALLBACK_URL;
+        const next: SlideshowSettings = { imageUrl, speed: 5, effect: "fade" } as SlideshowSettings;
+        setSettings(next);
+        if (imageUrl) fetchImages(imageUrl);
+      }
+    };
+
+    load();
   }, []);
 
   useEffect(() => {
@@ -112,6 +148,38 @@ const Slideshow = () => {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  // Logo-Overlay Timer
+  useEffect(() => {
+    if (!settings.logoUrl) return;
+
+    const minutes = settings.logoIntervalMinutes && settings.logoIntervalMinutes > 0
+      ? settings.logoIntervalMinutes
+      : 5;
+
+    const intervalMs = minutes * 60 * 1000;
+    const overlayDurationMs = (settings.logoDurationSeconds && settings.logoDurationSeconds > 0
+      ? settings.logoDurationSeconds
+      : 8) * 1000;
+
+    let overlayTimeout: number | undefined;
+
+    const triggerOverlay = () => {
+      setShowLogoOverlay(true);
+      overlayTimeout = window.setTimeout(() => {
+        setShowLogoOverlay(false);
+      }, overlayDurationMs);
+    };
+
+    // direkt beim Start einmal anzeigen, danach im Intervall
+    triggerOverlay();
+    const intervalId = window.setInterval(triggerOverlay, intervalMs);
+
+    return () => {
+      window.clearInterval(intervalId);
+      if (overlayTimeout) window.clearTimeout(overlayTimeout);
+    };
+  }, [settings.logoUrl, settings.logoIntervalMinutes]);
 
   // Marquee: Preload größerer Batches, aber begrenzt
   useEffect(() => {
@@ -550,7 +618,7 @@ const Slideshow = () => {
         </div>
       ) : (
         <div className="relative w-full h-screen flex items-center justify-center overflow-hidden bg-black">
-          {/* Logo unten rechts */}
+          {/* Logo unten rechts (statisches Branding) */}
           <img
             src="/Logo_ton.band_weiss.png"
             alt="ton.band"
@@ -586,6 +654,39 @@ const Slideshow = () => {
                 setNatural({ w: img.naturalWidth, h: img.naturalHeight });
               }}
             />
+            {/* Logo-Overlay über der Slideshow */}
+            {settings.logoUrl && (
+              <div
+                className="absolute inset-0 z-30 flex items-center justify-center"
+                style={{
+                  backgroundColor: `rgba(0,0,0,${Math.max(0, Math.min(100, settings.logoBackgroundOpacity ?? 95)) / 100})`,
+                  opacity: showLogoOverlay ? 1 : 0,
+                  transition: `opacity ${(settings.logoAnimationSeconds ?? 1.8)}s ease-out`,
+                  pointerEvents: showLogoOverlay ? "auto" : "none",
+                }}
+              >
+                <img
+                  src={settings.logoUrl}
+                  alt="Logo Overlay"
+                  className={`max-w-[70vw] max-h-[70vh] object-contain drop-shadow-[0_0_40px_rgba(255,255,255,0.9)] ${
+                    (settings.logoEffect ?? "zoomGlow") === "pulseGlow"
+                      ? "animate-pulse"
+                      : "animate-zoom-in"
+                  }`}
+                  style={{
+                    animationDuration: `${settings.logoAnimationSeconds ?? 1.8}s`,
+                    animationTimingFunction:
+                      settings.logoEasing === "linear"
+                        ? "linear"
+                        : settings.logoEasing === "easeIn"
+                        ? "cubic-bezier(0.5, 0, 1, 1)"
+                        : settings.logoEasing === "easeOut"
+                        ? "cubic-bezier(0, 0, 0.25, 1)"
+                        : "cubic-bezier(0.42, 0, 0.58, 1)",
+                  }}
+                />
+              </div>
+            )}
           </div>
       )
     ) : (
