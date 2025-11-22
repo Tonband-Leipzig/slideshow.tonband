@@ -229,3 +229,107 @@ All colors MUST be HSL.
     backface-visibility: hidden;
   }
 }
+
+@layer utilities {
+  /* Pulsierender Logo-Glow ohne Helligkeits-Flackern */
+  @keyframes logo-glow-pulse {
+    0%, 100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.04);
+    }
+  }
+
+  .animate-logo-glow-pulse {
+    animation: logo-glow-pulse var(--logo-pulse-duration, 1.8s) ease-in-out infinite;
+  }
+}
+
+@layer utilities {
+  /* Mehrschichtiger Glitch-Effekt für Logo-Overlay */
+  
+  /* Basis-Logo: stärkeres Jittern */
+  @keyframes logo-glitch-base {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    10% { transform: translate3d(-3px, 2px, 0); }
+    20% { transform: translate3d(3px, -2px, 0); }
+    30% { transform: translate3d(0, 0, 0); }
+    40% { transform: translate3d(4px, 1px, 0); }
+    50% { transform: translate3d(-4px, -1px, 0); }
+    60% { transform: translate3d(0, 0, 0); }
+  }
+  
+  /* Türkis-Ebene: sehr starker horizontaler Offset */
+  @keyframes logo-glitch-cyan {
+    0%, 100% { transform: translate3d(0, 0, 0) skewX(0); clip-path: inset(0); }
+    8% { transform: translate3d(-15px, 3px, 0) skewX(-4deg); clip-path: inset(20% 0 30% 0); }
+    12% { transform: translate3d(-20px, -2px, 0) skewX(3deg); clip-path: inset(40% 0 10% 0); }
+    18% { transform: translate3d(0, 0, 0) skewX(0); clip-path: inset(0); }
+    35% { transform: translate3d(-12px, 5px, 0) skewX(-3deg); clip-path: inset(60% 0 5% 0); }
+    40% { transform: translate3d(0, 0, 0) skewX(0); clip-path: inset(0); }
+    65% { transform: translate3d(-18px, -3px, 0) skewX(4deg); clip-path: inset(15% 0 45% 0); }
+    70% { transform: translate3d(0, 0, 0) skewX(0); clip-path: inset(0); }
+  }
+  
+  /* Pink-Ebene: sehr starker vertikaler Offset + Slices */
+  @keyframes logo-glitch-magenta {
+    0%, 100% { transform: translate3d(0, 0, 0) skewY(0); clip-path: inset(0); }
+    5% { transform: translate3d(12px, -6px, 0) skewY(3deg); clip-path: inset(10% 0 50% 0); }
+    10% { transform: translate3d(18px, 4px, 0) skewY(-4deg); clip-path: inset(35% 0 20% 0); }
+    15% { transform: translate3d(0, 0, 0) skewY(0); clip-path: inset(0); }
+    45% { transform: translate3d(14px, -5px, 0) skewY(-3deg); clip-path: inset(5% 0 60% 0); }
+    50% { transform: translate3d(0, 0, 0) skewY(0); clip-path: inset(0); }
+    75% { transform: translate3d(13px, 7px, 0) skewY(3.5deg); clip-path: inset(25% 0 30% 0); }
+    80% { transform: translate3d(0, 0, 0) skewY(0); clip-path: inset(0); }
+  }
+  
+  /* Gelb-Ebene: starke diagonale Slices */
+  @keyframes logo-glitch-yellow {
+    0%, 100% { transform: translate3d(0, 0, 0) skewX(0); clip-path: inset(0); opacity: 0.8; }
+    14% { transform: translate3d(8px, 9px, 0) skewX(5deg); clip-path: inset(50% 0 15% 0); opacity: 0.95; }
+    20% { transform: translate3d(-6px, -7px, 0) skewX(-4deg); clip-path: inset(8% 0 55% 0); opacity: 0.9; }
+    25% { transform: translate3d(0, 0, 0) skewX(0); clip-path: inset(0); opacity: 0.8; }
+    55% { transform: translate3d(10px, -9px, 0) skewX(-5deg); clip-path: inset(30% 0 35% 0); opacity: 0.95; }
+    60% { transform: translate3d(0, 0, 0) skewX(0); clip-path: inset(0); opacity: 0.8; }
+    85% { transform: translate3d(-7px, 10px, 0) skewX(4deg); clip-path: inset(12% 0 48% 0); opacity: 0.92; }
+    90% { transform: translate3d(0, 0, 0) skewX(0); clip-path: inset(0); opacity: 0.8; }
+  }
+  
+  .animate-logo-glitch-base {
+    animation: logo-glitch-base 0.8s steps(8, end) infinite;
+  }
+  
+  .animate-logo-glitch-cyan {
+    animation: logo-glitch-cyan 1.2s steps(12, end) infinite;
+  }
+  
+  .animate-logo-glitch-magenta {
+    animation: logo-glitch-magenta 1.4s steps(10, end) infinite;
+  }
+  
+  .animate-logo-glitch-yellow {
+    animation: logo-glitch-yellow 1.6s steps(14, end) infinite;
+  }
+  
+  /* Wobble/Liquid-Effekt - deutlich stärker */
+  @keyframes logo-wobble {
+    0%, 100% {
+      transform: perspective(400px) rotateX(0deg) rotateY(0deg) scale(1);
+    }
+    25% {
+      transform: perspective(400px) rotateX(6deg) rotateY(-8deg) scale(1.05);
+    }
+    50% {
+      transform: perspective(400px) rotateX(-4deg) rotateY(6deg) scale(0.96);
+    }
+    75% {
+      transform: perspective(400px) rotateX(-5deg) rotateY(7deg) scale(1.03);
+    }
+  }
+  
+  .animate-logo-wobble {
+    animation: logo-wobble 2.5s ease-in-out infinite;
+    transform-style: preserve-3d;
+  }
+}

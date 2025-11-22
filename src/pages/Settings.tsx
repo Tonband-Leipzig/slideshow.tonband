@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Card } from "@/components/ui/card";
-import { ArrowLeft, Save } from "lucide-react";
+import { ArrowLeft, Save, Plus, Minus } from "lucide-react";
 import { toast } from "sonner";
 
 type TransitionEffect =
@@ -37,11 +37,14 @@ interface SlideshowSettings {
   marqueeItemBase?: number; // Basis-Bildgröße in Prozent (50-150)
   logoUrl?: string;
   logoIntervalMinutes?: number; // alle X Minuten Logo-Overlay
-  logoEffect?: "none" | "zoomGlow" | "pulseGlow";
+  logoEffect?: "none" | "zoomGlow" | "pulseGlow" | "glitch" | "wobble";
   logoDurationSeconds?: number; // wie lange Logo sichtbar ist
   logoAnimationSeconds?: number; // Dauer der Logo-Animation
   logoBackgroundOpacity?: number; // 0-100, Deckkraft des Hintergrunds
   logoEasing?: "linear" | "easeIn" | "easeOut" | "easeInOut";
+  logoGlowStrength?: number; // 0-100, Intensität des Glühens
+  logoGlowColor?: string; // Hex-Farbe für Glow
+  logoGlowRadius?: number; // 0-100, Größe/Radius des Glühens
 }
 
 const Settings = () => {
@@ -67,7 +70,27 @@ const Settings = () => {
     logoAnimationSeconds: 1.8,
     logoBackgroundOpacity: 95,
     logoEasing: "easeInOut",
+    logoGlowStrength: 80,
+    logoGlowColor: "#ffffff",
+    logoGlowRadius: 60,
   });
+
+  const [showTransitionCard, setShowTransitionCard] = useState(false);
+  const [showMarqueeCard, setShowMarqueeCard] = useState(false);
+  const [showLogoCard, setShowLogoCard] = useState(false);
+  const [showFillWindowCard, setShowFillWindowCard] = useState(false);
+
+  const previewGlowStrength = Math.max(0, Math.min(100, settings.logoGlowStrength ?? 80));
+  const previewGlowRadius = Math.max(0, Math.min(100, settings.logoGlowRadius ?? 60));
+  const previewGlowColor = settings.logoGlowColor ?? "#ffffff";
+  const previewBlurPx = 10 + (40 * previewGlowRadius) / 100;
+  const previewOpacity = 0.6 + (0.4 * previewGlowStrength) / 100;
+  const previewLogoEffect = settings.logoEffect ?? "zoomGlow";
+  const previewBaseFilter = `drop-shadow(0 0 ${previewBlurPx}px ${previewGlowColor})`;
+  const previewGlitchFilter =
+    "drop-shadow(-2px 0 0 rgba(64, 224, 208, 0.95))" +
+    " drop-shadow(2px 0 0 rgba(255, 105, 180, 0.95))" +
+    " drop-shadow(0 2px 0 rgba(255, 255, 0, 0.8))";
 
   useEffect(() => {
     const load = async () => {
@@ -218,32 +241,45 @@ const Settings = () => {
           {/* Transition Effects */}
           <Card className="p-6 border-border bg-card backdrop-blur-sm">
             <div className="space-y-4">
-              <div>
-                <Label className="text-lg font-semibold">
-                  Übergangseffekt
-                </Label>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Wähle den Effekt für den Bildwechsel
-                </p>
+              <div className="flex items-start gap-3">
+                <div className="flex-1">
+                  <Label className="text-lg font-semibold">
+                    Übergangseffekt
+                  </Label>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Wähle den Effekt für den Bildwechsel
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label={showTransitionCard ? "Bereich einklappen" : "Bereich ausklappen"}
+                  aria-expanded={showTransitionCard}
+                  onClick={() => setShowTransitionCard((v) => !v)}
+                  className="h-8 w-8 inline-flex items-center justify-center rounded-full border border-border bg-background hover:bg-accent transition-colors"
+                >
+                  {showTransitionCard ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                </button>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {effects.map((effect) => (
-                  <button
-                    key={effect.value}
-                    onClick={() => setSettings({ ...settings, effect: effect.value })}
-                    className={`p-4 rounded-lg border-2 transition-all text-left ${
-                      settings.effect === effect.value
-                        ? "border-primary bg-primary/10 shadow-glow"
-                        : "border-border bg-background hover:border-primary/50"
-                    }`}
-                  >
-                    <div className="font-medium">{effect.label}</div>
-                    <div className="text-sm text-muted-foreground mt-1">
-                      {effect.description}
-                    </div>
-                  </button>
-                ))}
-              </div>
+              {showTransitionCard && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {effects.map((effect) => (
+                    <button
+                      key={effect.value}
+                      onClick={() => setSettings({ ...settings, effect: effect.value })}
+                      className={`p-4 rounded-lg border-2 transition-all text-left ${
+                        settings.effect === effect.value
+                          ? "border-primary bg-primary/10 shadow-glow"
+                          : "border-border bg-background hover:border-primary/50"
+                      }`}
+                    >
+                      <div className="font-medium">{effect.label}</div>
+                      <div className="text-sm text-muted-foreground mt-1">
+                        {effect.description}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </Card>
 
@@ -251,372 +287,564 @@ const Settings = () => {
           <Card className="p-6 border-border bg-card backdrop-blur-sm">
             <div className="space-y-4">
               <div className="flex items-center gap-3">
-                <input
-                  id="marqueeEnabled"
-                  type="checkbox"
-                  checked={!!settings.marqueeEnabled}
-                  onChange={(e) => setSettings({ ...settings, marqueeEnabled: e.target.checked })}
-                  className="h-4 w-4"
-                />
-                <Label htmlFor="marqueeEnabled" className="text-lg font-semibold">Marquee Modus (mehrere Bilder)</Label>
-              </div>
-              <div className="flex flex-wrap items-center gap-4 -mt-1">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3 flex-1">
                   <input
-                    id="dir-vertical"
-                    type="radio"
-                    name="marqueeDirection"
-                    checked={(settings.marqueeDirection ?? 'vertical') === 'vertical'}
-                    onChange={() => setSettings({ ...settings, marqueeDirection: 'vertical' })}
+                    id="marqueeEnabled"
+                    type="checkbox"
+                    checked={!!settings.marqueeEnabled}
+                    onChange={(e) => setSettings({ ...settings, marqueeEnabled: e.target.checked })}
+                    className="h-4 w-4"
                   />
-                  <Label htmlFor="dir-vertical">Vertikal</Label>
+                  <Label htmlFor="marqueeEnabled" className="text-lg font-semibold">Marquee Modus (mehrere Bilder)</Label>
                 </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    id="dir-horizontal"
-                    type="radio"
-                    name="marqueeDirection"
-                    checked={(settings.marqueeDirection ?? 'vertical') === 'horizontal'}
-                    onChange={() => setSettings({ ...settings, marqueeDirection: 'horizontal' })}
-                  />
-                  <Label htmlFor="dir-horizontal">Horizontal</Label>
-                </div>
+                <button
+                  type="button"
+                  aria-label={showMarqueeCard ? "Bereich einklappen" : "Bereich ausklappen"}
+                  aria-expanded={showMarqueeCard}
+                  onClick={() => setShowMarqueeCard((v) => !v)}
+                  className="h-8 w-8 inline-flex items-center justify-center rounded-full border border-border bg-background hover:bg-accent transition-colors"
+                >
+                  {showMarqueeCard ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                </button>
               </div>
-              <p className="text-sm text-muted-foreground">
-                Vertikal: Bilder laufen von unten nach oben. Horizontal: von rechts nach links.
-              </p>
-              <div className="pt-2">
-                <Label htmlFor="marqueeColumns" className="text-sm font-medium">
-                  {(settings.marqueeDirection ?? 'vertical') === 'vertical' ? 'Spalten' : 'Zeilen'}: {settings.marqueeColumns ?? 3}
-                </Label>
-                <Slider
-                  id="marqueeColumns"
-                  min={1}
-                  max={6}
-                  step={1}
-                  value={[settings.marqueeColumns ?? 3]}
-                  onValueChange={(v) => setSettings({ ...settings, marqueeColumns: v[0] })}
-                />
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>1</span>
-                  <span>6</span>
-                </div>
-              </div>
-              <div className="pt-2">
-                <Label htmlFor="marqueeItemBase" className="text-sm font-medium">
-                  Bildgröße: {(settings.marqueeItemBase ?? 90)}%
-                </Label>
-                <Slider
-                  id="marqueeItemBase"
-                  min={50}
-                  max={150}
-                  step={5}
-                  value={[settings.marqueeItemBase ?? 90]}
-                  onValueChange={(v) => setSettings({ ...settings, marqueeItemBase: v[0] })}
-                />
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>Kleiner (50%)</span>
-                  <span>Größer (150%)</span>
-                </div>
-              </div>
-              <div className="pt-2">
-                <Label htmlFor="marqueeSpeed" className="text-sm font-medium">
-                  Geschwindigkeit: {(settings.marqueeSpeed ?? 120)}s
-                </Label>
-                <Slider
-                  id="marqueeSpeed"
-                  min={30}
-                  max={300}
-                  step={10}
-                  value={[settings.marqueeSpeed ?? 120]}
-                  onValueChange={(v) => setSettings({ ...settings, marqueeSpeed: v[0] })}
-                />
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>Schnell (30s)</span>
-                  <span>Sehr langsam (300s)</span>
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Hinweis: Im Marquee-Modus wird die normale Einzelbild-Animation überlagert.
-              </p>
+              {showMarqueeCard && (
+                <>
+                  <div className="flex flex-wrap items-center gap-4 -mt-1">
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="dir-vertical"
+                        type="radio"
+                        name="marqueeDirection"
+                        checked={(settings.marqueeDirection ?? 'vertical') === 'vertical'}
+                        onChange={() => setSettings({ ...settings, marqueeDirection: 'vertical' })}
+                      />
+                      <Label htmlFor="dir-vertical">Vertikal</Label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="dir-horizontal"
+                        type="radio"
+                        name="marqueeDirection"
+                        checked={(settings.marqueeDirection ?? 'vertical') === 'horizontal'}
+                        onChange={() => setSettings({ ...settings, marqueeDirection: 'horizontal' })}
+                      />
+                      <Label htmlFor="dir-horizontal">Horizontal</Label>
+                    </div>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    Vertikal: Bilder laufen von unten nach oben. Horizontal: von rechts nach links.
+                  </p>
+                  <div className="pt-2">
+                    <Label htmlFor="marqueeColumns" className="text-sm font-medium">
+                      {(settings.marqueeDirection ?? 'vertical') === 'vertical' ? 'Spalten' : 'Zeilen'}: {settings.marqueeColumns ?? 3}
+                    </Label>
+                    <Slider
+                      id="marqueeColumns"
+                      min={1}
+                      max={6}
+                      step={1}
+                      value={[settings.marqueeColumns ?? 3]}
+                      onValueChange={(v) => setSettings({ ...settings, marqueeColumns: v[0] })}
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>1</span>
+                      <span>6</span>
+                    </div>
+                  </div>
+                  <div className="pt-2">
+                    <Label htmlFor="marqueeItemBase" className="text-sm font-medium">
+                      Bildgröße: {(settings.marqueeItemBase ?? 90)}%
+                    </Label>
+                    <Slider
+                      id="marqueeItemBase"
+                      min={50}
+                      max={150}
+                      step={5}
+                      value={[settings.marqueeItemBase ?? 90]}
+                      onValueChange={(v) => setSettings({ ...settings, marqueeItemBase: v[0] })}
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Kleiner (50%)</span>
+                      <span>Größer (150%)</span>
+                    </div>
+                  </div>
+                  <div className="pt-2">
+                    <Label htmlFor="marqueeSpeed" className="text-sm font-medium">
+                      Geschwindigkeit: {(settings.marqueeSpeed ?? 120)}s
+                    </Label>
+                    <Slider
+                      id="marqueeSpeed"
+                      min={30}
+                      max={300}
+                      step={10}
+                      value={[settings.marqueeSpeed ?? 120]}
+                      onValueChange={(v) => setSettings({ ...settings, marqueeSpeed: v[0] })}
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Schnell (30s)</span>
+                      <span>Sehr langsam (300s)</span>
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Hinweis: Im Marquee-Modus wird die normale Einzelbild-Animation überlagert.
+                  </p>
+                </>
+              )}
             </div>
           </Card>
 
           {/* Logo-Overlay */}
           <Card className="p-6 border-border bg-card backdrop-blur-sm">
             <div className="space-y-4">
-              <div>
-                <Label htmlFor="logoUrl" className="text-lg font-semibold">
-                  Logo-Overlay
-                </Label>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Optionales Logo, das in regelmäßigen Abständen als Overlay eingeblendet wird.
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="logoUrl" className="text-sm font-medium">
-                  Logo-URL
-                </Label>
-                <Input
-                  id="logoUrl"
-                  type="url"
-                  placeholder="https://example.com/logo.png"
-                  value={settings.logoUrl ?? ""}
-                  onChange={(e) => setSettings({ ...settings, logoUrl: e.target.value })}
-                  className="bg-background border-border"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="logoInterval" className="text-sm font-medium">
-                  Intervall
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  Alle {settings.logoIntervalMinutes ?? 5} Minuten wird das Logo kurz eingeblendet.
-                </p>
-                <Slider
-                  id="logoInterval"
-                  min={1}
-                  max={30}
-                  step={1}
-                  value={[settings.logoIntervalMinutes ?? 5]}
-                  onValueChange={(v) => setSettings({ ...settings, logoIntervalMinutes: v[0] })}
-                  className="py-2"
-                />
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>1 Minute</span>
-                  <span>30 Minuten</span>
+              <div className="flex items-start gap-3">
+                <div className="flex-1">
+                  <Label htmlFor="logoUrl" className="text-lg font-semibold">
+                    Logo-Overlay
+                  </Label>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Optionales Logo, das in regelmäßigen Abständen als Overlay eingeblendet wird.
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  aria-label={showLogoCard ? "Bereich einklappen" : "Bereich ausklappen"}
+                  aria-expanded={showLogoCard}
+                  onClick={() => setShowLogoCard((v) => !v)}
+                  className="h-8 w-8 inline-flex items-center justify-center rounded-full border border-border bg-background hover:bg-accent transition-colors"
+                >
+                  {showLogoCard ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                </button>
               </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">
-                  Effekt
-                </Label>
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSettings({ ...settings, logoEffect: "none" })}
-                    className={`px-3 py-2 rounded-md border text-sm transition-all ${
-                      (settings.logoEffect ?? "zoomGlow") === "none"
-                        ? "border-primary bg-primary/10 shadow-glow"
-                        : "border-border bg-background hover:border-primary/50"
-                    }`}
-                  >
-                    Kein Effekt
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSettings({ ...settings, logoEffect: "zoomGlow" })}
-                    className={`px-3 py-2 rounded-md border text-sm transition-all ${
-                      (settings.logoEffect ?? "zoomGlow") === "zoomGlow"
-                        ? "border-primary bg-primary/10 shadow-glow"
-                        : "border-border bg-background hover:border-primary/50"
-                    }`}
-                  >
-                    Zoom + Glow
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSettings({ ...settings, logoEffect: "pulseGlow" })}
-                    className={`px-3 py-2 rounded-md border text-sm transition-all ${
-                      (settings.logoEffect ?? "zoomGlow") === "pulseGlow"
-                        ? "border-primary bg-primary/10 shadow-glow"
-                        : "border-border bg-background hover:border-primary/50"
-                    }`}
-                  >
-                    Pulsierendes Glow
-                  </button>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="logoDuration" className="text-sm font-medium">
-                  Sichtbarkeitsdauer
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  Logo bleibt ca. {settings.logoDurationSeconds ?? 8}s sichtbar.
-                </p>
-                <Slider
-                  id="logoDuration"
-                  min={2}
-                  max={60}
-                  step={1}
-                  value={[settings.logoDurationSeconds ?? 8]}
-                  onValueChange={(v) => setSettings({ ...settings, logoDurationSeconds: v[0] })}
-                  className="py-2"
-                />
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>2s</span>
-                  <span>60s</span>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="logoAnimation" className="text-sm font-medium">
-                  Animationsgeschwindigkeit
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  Dauer der Ein-/Ausblend-Animation: {(settings.logoAnimationSeconds ?? 1.8).toFixed(1)}s
-                </p>
-                <Slider
-                  id="logoAnimation"
-                  min={0.3}
-                  max={6}
-                  step={0.1}
-                  value={[settings.logoAnimationSeconds ?? 1.8]}
-                  onValueChange={(v) => setSettings({ ...settings, logoAnimationSeconds: v[0] })}
-                  className="py-2"
-                />
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>Schnell</span>
-                  <span>Sehr langsam</span>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="logoBackgroundOpacity" className="text-sm font-medium">
-                  Hintergrund-Deckkraft
-                </Label>
-                <p className="text-xs text-muted-foreground">
-                  0% = komplett durchsichtig, 100% = voll schwarz.
-                </p>
-                <Slider
-                  id="logoBackgroundOpacity"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={[settings.logoBackgroundOpacity ?? 95]}
-                  onValueChange={(v) => setSettings({ ...settings, logoBackgroundOpacity: v[0] })}
-                  className="py-2"
-                />
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>0%</span>
-                  <span>100%</span>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">
-                  Animationskurve
-                </Label>
-                <div className="flex flex-wrap gap-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setSettings({ ...settings, logoEasing: "linear" })}
-                    className={`px-3 py-2 rounded-md border transition-all ${
-                      (settings.logoEasing ?? "easeInOut") === "linear"
-                        ? "border-primary bg-primary/10 shadow-glow"
-                        : "border-border bg-background hover:border-primary/50"
-                    }`}
-                  >
-                    Linear
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSettings({ ...settings, logoEasing: "easeIn" })}
-                    className={`px-3 py-2 rounded-md border transition-all ${
-                      (settings.logoEasing ?? "easeInOut") === "easeIn"
-                        ? "border-primary bg-primary/10 shadow-glow"
-                        : "border-border bg-background hover:border-primary/50"
-                    }`}
-                  >
-                    Ease-In
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSettings({ ...settings, logoEasing: "easeOut" })}
-                    className={`px-3 py-2 rounded-md border transition-all ${
-                      (settings.logoEasing ?? "easeInOut") === "easeOut"
-                        ? "border-primary bg-primary/10 shadow-glow"
-                        : "border-border bg-background hover:border-primary/50"
-                    }`}
-                  >
-                    Ease-Out
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSettings({ ...settings, logoEasing: "easeInOut" })}
-                    className={`px-3 py-2 rounded-md border transition-all ${
-                      (settings.logoEasing ?? "easeInOut") === "easeInOut"
-                        ? "border-primary bg-primary/10 shadow-glow"
-                        : "border-border bg-background hover:border-primary/50"
-                    }`}
-                  >
-                    Ease-In-Out
-                  </button>
-                </div>
-              </div>
-              <div className="mt-4">
-                <Label className="text-sm font-medium mb-2 block">Vorschau</Label>
-                <div className="relative w-full h-40 rounded-lg border border-dashed border-border bg-black flex items-center justify-center overflow-hidden">
-                  {settings.logoUrl ? (
-                    <img
-                      src={settings.logoUrl}
-                      alt="Logo Vorschau"
-                      className={`max-h-full max-w-full object-contain drop-shadow-[0_0_30px_rgba(255,255,255,0.8)] ${
-                        (settings.logoEffect ?? "zoomGlow") === "pulseGlow" ? "animate-pulse" : "animate-zoom-in"
-                      }`}
-                      style={{ animationDuration: `${(settings.logoAnimationSeconds ?? 1.8)}s` }}
+              {showLogoCard && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="logoUrl" className="text-sm font-medium">
+                      Logo-URL
+                    </Label>
+                    <Input
+                      id="logoUrl"
+                      type="url"
+                      placeholder="https://example.com/logo.png"
+                      value={settings.logoUrl ?? ""}
+                      onChange={(e) => setSettings({ ...settings, logoUrl: e.target.value })}
+                      className="bg-background border-border"
                     />
-                  ) : (
-                    <span className="text-xs text-muted-foreground">
-                      Noch kein Logo gesetzt
-                    </span>
-                  )}
-                </div>
-              </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="logoInterval" className="text-sm font-medium">
+                      Intervall
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Alle {settings.logoIntervalMinutes ?? 5} Minuten wird das Logo kurz eingeblendet.
+                    </p>
+                    <Slider
+                      id="logoInterval"
+                      min={1}
+                      max={30}
+                      step={1}
+                      value={[settings.logoIntervalMinutes ?? 5]}
+                      onValueChange={(v) => setSettings({ ...settings, logoIntervalMinutes: v[0] })}
+                      className="py-2"
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>1 Minute</span>
+                      <span>30 Minuten</span>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">
+                      Effekt
+                    </Label>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSettings({ ...settings, logoEffect: "none" })}
+                        className={`px-3 py-2 rounded-md border text-sm transition-all ${
+                          (settings.logoEffect ?? "zoomGlow") === "none"
+                            ? "border-primary bg-primary/10 shadow-glow"
+                            : "border-border bg-background hover:border-primary/50"
+                        }`}
+                      >
+                        Kein Effekt
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettings({ ...settings, logoEffect: "zoomGlow" })}
+                        className={`px-3 py-2 rounded-md border text-sm transition-all ${
+                          (settings.logoEffect ?? "zoomGlow") === "zoomGlow"
+                            ? "border-primary bg-primary/10 shadow-glow"
+                            : "border-border bg-background hover:border-primary/50"
+                        }`}
+                      >
+                        Zoom + Glow
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettings({ ...settings, logoEffect: "pulseGlow" })}
+                        className={`px-3 py-2 rounded-md border text-sm transition-all ${
+                          (settings.logoEffect ?? "zoomGlow") === "pulseGlow"
+                            ? "border-primary bg-primary/10 shadow-glow"
+                            : "border-border bg-background hover:border-primary/50"
+                        }`}
+                      >
+                        Pulsierendes Glow
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettings({ ...settings, logoEffect: "glitch" })}
+                        className={`px-3 py-2 rounded-md border text-sm transition-all ${
+                          (settings.logoEffect ?? "zoomGlow") === "glitch"
+                            ? "border-primary bg-primary/10 shadow-glow"
+                            : "border-border bg-background hover:border-primary/50"
+                        }`}
+                      >
+                        Glitch
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettings({ ...settings, logoEffect: "wobble" })}
+                        className={`px-3 py-2 rounded-md border text-sm transition-all ${
+                          (settings.logoEffect ?? "zoomGlow") === "wobble"
+                            ? "border-primary bg-primary/10 shadow-glow"
+                            : "border-border bg-background hover:border-primary/50"
+                        }`}
+                      >
+                        Wobble/Liquid
+                      </button>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="logoDuration" className="text-sm font-medium">
+                      Sichtbarkeitsdauer
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Logo bleibt ca. {settings.logoDurationSeconds ?? 8}s sichtbar.
+                    </p>
+                    <Slider
+                      id="logoDuration"
+                      min={2}
+                      max={60}
+                      step={1}
+                      value={[settings.logoDurationSeconds ?? 8]}
+                      onValueChange={(v) => setSettings({ ...settings, logoDurationSeconds: v[0] })}
+                      className="py-2"
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>2s</span>
+                      <span>60s</span>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="logoAnimation" className="text-sm font-medium">
+                      Animationsgeschwindigkeit
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Dauer der Ein-/Ausblend-Animation: {(settings.logoAnimationSeconds ?? 1.8).toFixed(1)}s
+                    </p>
+                    <Slider
+                      id="logoAnimation"
+                      min={0.3}
+                      max={6}
+                      step={0.1}
+                      value={[settings.logoAnimationSeconds ?? 1.8]}
+                      onValueChange={(v) => setSettings({ ...settings, logoAnimationSeconds: v[0] })}
+                      className="py-2"
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Schnell</span>
+                      <span>Sehr langsam</span>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="logoBackgroundOpacity" className="text-sm font-medium">
+                      Hintergrund-Deckkraft
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      0% = komplett durchsichtig, 100% = voll schwarz.
+                    </p>
+                    <Slider
+                      id="logoBackgroundOpacity"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={[settings.logoBackgroundOpacity ?? 95]}
+                      onValueChange={(v) => setSettings({ ...settings, logoBackgroundOpacity: v[0] })}
+                      className="py-2"
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>0%</span>
+                      <span>100%</span>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="logoGlowStrength" className="text-sm font-medium">
+                      Glühstärke
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Wie intensiv der Glow-Effekt um das Logo ist.
+                    </p>
+                    <Slider
+                      id="logoGlowStrength"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={[settings.logoGlowStrength ?? 80]}
+                      onValueChange={(v) => setSettings({ ...settings, logoGlowStrength: v[0] })}
+                      className="py-2"
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Dezent</span>
+                      <span>Sehr stark</span>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="logoGlowRadius" className="text-sm font-medium">
+                      Glow-Radius
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Wie weit sich der Glow-Rand um das Logo ausbreitet.
+                    </p>
+                    <Slider
+                      id="logoGlowRadius"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={[settings.logoGlowRadius ?? 60]}
+                      onValueChange={(v) => setSettings({ ...settings, logoGlowRadius: v[0] })}
+                      className="py-2"
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Eng</span>
+                      <span>Weit</span>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="logoGlowColor" className="text-sm font-medium">
+                      Glow-Farbe
+                    </Label>
+                    <div className="flex items-center gap-3">
+                      <input
+                        id="logoGlowColor"
+                        type="color"
+                        value={settings.logoGlowColor ?? "#ffffff"}
+                        onChange={(e) => setSettings({ ...settings, logoGlowColor: e.target.value })}
+                        className="h-8 w-10 rounded border border-border bg-background p-0"
+                      />
+                      <Input
+                        type="text"
+                        value={settings.logoGlowColor ?? "#ffffff"}
+                        onChange={(e) => setSettings({ ...settings, logoGlowColor: e.target.value })}
+                        className="bg-background border-border h-8 text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">
+                      Animationskurve
+                    </Label>
+                    <div className="flex flex-wrap gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setSettings({ ...settings, logoEasing: "linear" })}
+                        className={`px-3 py-2 rounded-md border transition-all ${
+                          (settings.logoEasing ?? "easeInOut") === "linear"
+                            ? "border-primary bg-primary/10 shadow-glow"
+                            : "border-border bg-background hover:border-primary/50"
+                        }`}
+                      >
+                        Linear
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettings({ ...settings, logoEasing: "easeIn" })}
+                        className={`px-3 py-2 rounded-md border transition-all ${
+                          (settings.logoEasing ?? "easeInOut") === "easeIn"
+                            ? "border-primary bg-primary/10 shadow-glow"
+                            : "border-border bg-background hover:border-primary/50"
+                        }`}
+                      >
+                        Ease-In
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettings({ ...settings, logoEasing: "easeOut" })}
+                        className={`px-3 py-2 rounded-md border transition-all ${
+                          (settings.logoEasing ?? "easeInOut") === "easeOut"
+                            ? "border-primary bg-primary/10 shadow-glow"
+                            : "border-border bg-background hover:border-primary/50"
+                        }`}
+                      >
+                        Ease-Out
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettings({ ...settings, logoEasing: "easeInOut" })}
+                        className={`px-3 py-2 rounded-md border transition-all ${
+                          (settings.logoEasing ?? "easeInOut") === "easeInOut"
+                            ? "border-primary bg-primary/10 shadow-glow"
+                            : "border-border bg-background hover:border-primary/50"
+                        }`}
+                      >
+                        Ease-In-Out
+                      </button>
+                    </div>
+                  </div>
+                  <div className="mt-4">
+                    <Label className="text-sm font-medium mb-2 block">Vorschau</Label>
+                    <div className="relative w-full h-40 rounded-lg border border-dashed border-border bg-black flex items-center justify-center overflow-hidden">
+                      {settings.logoUrl ? (
+                        previewLogoEffect === "glitch" ? (
+                          // Mehrschichtiges Glitch in Vorschau mit extra Padding
+                          <div className="relative" style={{ width: '100%', height: '100%', padding: '15px', overflow: 'visible' }}>
+                            <div className="relative w-full h-full" style={{ overflow: 'visible' }}>
+                              <img
+                                src={settings.logoUrl}
+                                alt="Logo Base"
+                                className="absolute w-full h-full object-contain animate-logo-glitch-base"
+                                style={{ filter: previewBaseFilter, zIndex: 1, top: 0, left: 0 }}
+                              />
+                              <img
+                                src={settings.logoUrl}
+                                alt=""
+                                aria-hidden="true"
+                                className="absolute w-full h-full object-contain animate-logo-glitch-cyan"
+                                style={{
+                                  filter: 'drop-shadow(-5px 0 0 rgba(0, 255, 255, 1)) brightness(1.5)',
+                                  opacity: 0.9,
+                                  zIndex: 2,
+                                  top: 0,
+                                  left: 0,
+                                }}
+                              />
+                              <img
+                                src={settings.logoUrl}
+                                alt=""
+                                aria-hidden="true"
+                                className="absolute w-full h-full object-contain animate-logo-glitch-magenta"
+                                style={{
+                                  filter: 'drop-shadow(5px 0 0 rgba(255, 0, 255, 1)) brightness(1.5)',
+                                  opacity: 0.9,
+                                  zIndex: 3,
+                                  top: 0,
+                                  left: 0,
+                                }}
+                              />
+                              <img
+                                src={settings.logoUrl}
+                                alt=""
+                                aria-hidden="true"
+                                className="absolute w-full h-full object-contain animate-logo-glitch-yellow"
+                                style={{
+                                  filter: 'drop-shadow(0 4px 0 rgba(255, 255, 0, 0.95)) brightness(1.4)',
+                                  opacity: 0.8,
+                                  zIndex: 4,
+                                  top: 0,
+                                  left: 0,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        ) : (
+                          <img
+                            src={settings.logoUrl}
+                            alt="Logo Vorschau"
+                            className={`max-h-full max-w-full object-contain ${
+                              previewLogoEffect === "pulseGlow"
+                                ? "animate-logo-glow-pulse"
+                                : previewLogoEffect === "wobble"
+                                ? "animate-logo-wobble"
+                                : "animate-zoom-in"
+                            }`}
+                            style={{
+                              animationDuration: `${(settings.logoAnimationSeconds ?? 1.8)}s`,
+                              filter: previewBaseFilter,
+                              opacity: previewOpacity,
+                            }}
+                          />
+                        )
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          Noch kein Logo gesetzt
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </Card>
 
           {/* Fenster füllend (kleine Bilder strecken) */}
           <Card className="p-6 border-border bg-card backdrop-blur-sm">
             <div className="space-y-3">
-              <Label className="text-lg font-semibold">Fenster füllend</Label>
-              <p className="text-sm text-muted-foreground">
-                Kleinere Bilder bildschirmfüllend anzeigen (strecken) statt einpassen.
-              </p>
-              <div className="flex items-center gap-3">
-                <input
-                  id="fillWindow"
-                  type="checkbox"
-                  checked={!!settings.fillWindow}
-                  onChange={(e) => setSettings({ ...settings, fillWindow: e.target.checked })}
-                  className="h-4 w-4"
-                />
-                <Label htmlFor="fillWindow">Aktivieren</Label>
-              </div>
-              <div className="flex items-center gap-3 pt-2">
-                <input
-                  id="noUpscale"
-                  type="checkbox"
-                  checked={!!settings.noUpscale}
-                  onChange={(e) => setSettings({ ...settings, noUpscale: e.target.checked })}
-                  className="h-4 w-4"
-                />
-                <Label htmlFor="noUpscale">Nicht vergrößern</Label>
-              </div>
-              <div className="flex items-center gap-3 pt-2">
-                <input
-                  id="bgBlurFill"
-                  type="checkbox"
-                  checked={!!settings.bgBlurFill}
-                  onChange={(e) => setSettings({ ...settings, bgBlurFill: e.target.checked })}
-                  className="h-4 w-4"
-                />
-                <Label htmlFor="bgBlurFill">Hintergrund-Füllung (Blur)</Label>
-              </div>
-              <div className="pt-4 space-y-2">
-                <Label htmlFor="maxUpscale" className="text-sm font-medium">
-                  Maximale Vergrößerung: {(settings.maxUpscale ?? 1.8).toFixed(1)}×
-                </Label>
-                <Slider
-                  id="maxUpscale"
-                  min={1}
-                  max={3}
-                  step={0.1}
-                  value={[settings.maxUpscale ?? 1.8]}
-                  onValueChange={(v) => setSettings({ ...settings, maxUpscale: v[0] })}
-                />
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>1.0×</span>
-                  <span>3.0×</span>
+              <div className="flex items-start gap-3">
+                <div className="flex-1">
+                  <Label className="text-lg font-semibold">Fenster füllend</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Kleinere Bilder bildschirmfüllend anzeigen (strecken) statt einpassen.
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  aria-label={showFillWindowCard ? "Bereich einklappen" : "Bereich ausklappen"}
+                  aria-expanded={showFillWindowCard}
+                  onClick={() => setShowFillWindowCard((v) => !v)}
+                  className="h-8 w-8 inline-flex items-center justify-center rounded-full border border-border bg-background hover:bg-accent transition-colors"
+                >
+                  {showFillWindowCard ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                </button>
               </div>
+              {showFillWindowCard && (
+                <>
+                  <div className="flex items-center gap-3">
+                    <input
+                      id="fillWindow"
+                      type="checkbox"
+                      checked={!!settings.fillWindow}
+                      onChange={(e) => setSettings({ ...settings, fillWindow: e.target.checked })}
+                      className="h-4 w-4"
+                    />
+                    <Label htmlFor="fillWindow">Aktivieren</Label>
+                  </div>
+                  <div className="flex items-center gap-3 pt-2">
+                    <input
+                      id="noUpscale"
+                      type="checkbox"
+                      checked={!!settings.noUpscale}
+                      onChange={(e) => setSettings({ ...settings, noUpscale: e.target.checked })}
+                      className="h-4 w-4"
+                    />
+                    <Label htmlFor="noUpscale">Nicht vergrößern</Label>
+                  </div>
+                  <div className="flex items-center gap-3 pt-2">
+                    <input
+                      id="bgBlurFill"
+                      type="checkbox"
+                      checked={!!settings.bgBlurFill}
+                      onChange={(e) => setSettings({ ...settings, bgBlurFill: e.target.checked })}
+                      className="h-4 w-4"
+                    />
+                    <Label htmlFor="bgBlurFill">Hintergrund-Füllung (Blur)</Label>
+                  </div>
+                  <div className="pt-4 space-y-2">
+                    <Label htmlFor="maxUpscale" className="text-sm font-medium">
+                      Maximale Vergrößerung: {(settings.maxUpscale ?? 1.8).toFixed(1)}×
+                    </Label>
+                    <Slider
+                      id="maxUpscale"
+                      min={1}
+                      max={3}
+                      step={0.1}
+                      value={[settings.maxUpscale ?? 1.8]}
+                      onValueChange={(v) => setSettings({ ...settings, maxUpscale: v[0] })}
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>1.0×</span>
+                      <span>3.0×</span>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </Card>
 

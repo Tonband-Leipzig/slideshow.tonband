@@ -33,12 +33,34 @@ interface SlideshowSettings {
   marqueeItemBase?: number;
   logoUrl?: string;
   logoIntervalMinutes?: number;
-  logoEffect?: "none" | "zoomGlow" | "pulseGlow";
+  logoEffect?: "none" | "zoomGlow" | "pulseGlow" | "glitch" | "wobble";
   logoDurationSeconds?: number;
   logoAnimationSeconds?: number;
   logoBackgroundOpacity?: number;
   logoEasing?: "linear" | "easeIn" | "easeOut" | "easeInOut";
+  logoGlowStrength?: number;
+  logoGlowColor?: string;
+  logoGlowRadius?: number;
 }
+
+const parseHexColor = (hex: string): { r: number; g: number; b: number } | null => {
+  const value = hex.trim().replace(/^#/, "");
+  if (value.length === 3) {
+    const r = parseInt(value[0] + value[0], 16);
+    const g = parseInt(value[1] + value[1], 16);
+    const b = parseInt(value[2] + value[2], 16);
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null;
+    return { r, g, b };
+  }
+  if (value.length === 6) {
+    const r = parseInt(value.slice(0, 2), 16);
+    const g = parseInt(value.slice(2, 4), 16);
+    const b = parseInt(value.slice(4, 6), 16);
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null;
+    return { r, g, b };
+  }
+  return null;
+};
 
 const Slideshow = () => {
   const navigate = useNavigate();
@@ -61,6 +83,20 @@ const Slideshow = () => {
   // Performance-Tuning Konstanten
   const MAX_MARQUEE_IMAGES = 80; // harte Obergrenze für DOM/Animation
   const BASELINE_ITEMS = 60; // Basis für Geschwindigkeits-Skalierung
+
+  // Logo-Glow aus Settings ableiten
+  const glowStrength = Math.max(0, Math.min(100, (settings as any).logoGlowStrength ?? 80));
+  const glowRadius = Math.max(0, Math.min(100, (settings as any).logoGlowRadius ?? 60));
+  const glowColorHex = ((settings as any).logoGlowColor as string | undefined) ?? "#ffffff";
+  const glowRgb = parseHexColor(glowColorHex) ?? { r: 255, g: 255, b: 255 };
+  const glowBlur = 10 + (40 * glowRadius) / 100;
+  const glowAlpha = 0.2 + (0.7 * glowStrength) / 100;
+  const logoEffect = (settings as any).logoEffect ?? "zoomGlow";
+  const baseGlowFilter = `drop-shadow(0 0 ${glowBlur}px rgba(${glowRgb.r}, ${glowRgb.g}, ${glowRgb.b}, ${glowAlpha}))`;
+  const glitchFilter =
+    "drop-shadow(-2px 0 0 rgba(64, 224, 208, 0.95))" +
+    " drop-shadow(2px 0 0 rgba(255, 105, 180, 0.95))" +
+    " drop-shadow(0 2px 0 rgba(255, 255, 0, 0.8))";
 
   // Deterministische Shuffle-Funktion (pro Spalte/Zeile anderer Seed)
   const seededShuffle = (arr: string[], seed: number) => {
@@ -665,26 +701,92 @@ const Slideshow = () => {
                   pointerEvents: showLogoOverlay ? "auto" : "none",
                 }}
               >
-                <img
-                  src={settings.logoUrl}
-                  alt="Logo Overlay"
-                  className={`max-w-[70vw] max-h-[70vh] object-contain drop-shadow-[0_0_40px_rgba(255,255,255,0.9)] ${
-                    (settings.logoEffect ?? "zoomGlow") === "pulseGlow"
-                      ? "animate-pulse"
-                      : "animate-zoom-in"
-                  }`}
-                  style={{
-                    animationDuration: `${settings.logoAnimationSeconds ?? 1.8}s`,
-                    animationTimingFunction:
-                      settings.logoEasing === "linear"
-                        ? "linear"
-                        : settings.logoEasing === "easeIn"
-                        ? "cubic-bezier(0.5, 0, 1, 1)"
-                        : settings.logoEasing === "easeOut"
-                        ? "cubic-bezier(0, 0, 0.25, 1)"
-                        : "cubic-bezier(0.42, 0, 0.58, 1)",
-                  }}
-                />
+                {logoEffect === "glitch" ? (
+                  // Mehrschichtiges Glitch-Rendering mit extra Padding gegen Clipping
+                  <div className="relative" style={{ width: '90vw', height: '90vh', padding: '8vh 8vw', overflow: 'visible' }}>
+                    <div className="relative w-full h-full" style={{ overflow: 'visible' }}>
+                      {/* Basis-Logo (weiß, leichtes Jitter) */}
+                      <img
+                        src={settings.logoUrl}
+                        alt="Logo Base"
+                        className="absolute w-full h-full object-contain animate-logo-glitch-base"
+                        style={{
+                          filter: baseGlowFilter,
+                          zIndex: 1,
+                          top: 0,
+                          left: 0,
+                        }}
+                      />
+                      {/* Türkis-Ebene (Cyan-Kanal) */}
+                      <img
+                        src={settings.logoUrl}
+                        alt=""
+                        aria-hidden="true"
+                        className="absolute w-full h-full object-contain animate-logo-glitch-cyan"
+                        style={{
+                          filter: 'drop-shadow(-5px 0 0 rgba(0, 255, 255, 1)) brightness(1.5)',
+                          opacity: 0.9,
+                          zIndex: 2,
+                          top: 0,
+                          left: 0,
+                        }}
+                      />
+                      {/* Pink-Ebene (Magenta-Kanal) */}
+                      <img
+                        src={settings.logoUrl}
+                        alt=""
+                        aria-hidden="true"
+                        className="absolute w-full h-full object-contain animate-logo-glitch-magenta"
+                        style={{
+                          filter: 'drop-shadow(5px 0 0 rgba(255, 0, 255, 1)) brightness(1.5)',
+                          opacity: 0.9,
+                          zIndex: 3,
+                          top: 0,
+                          left: 0,
+                        }}
+                      />
+                      {/* Gelb-Ebene (Yellow-Kanal) */}
+                      <img
+                        src={settings.logoUrl}
+                        alt=""
+                        aria-hidden="true"
+                        className="absolute w-full h-full object-contain animate-logo-glitch-yellow"
+                        style={{
+                          filter: 'drop-shadow(0 4px 0 rgba(255, 255, 0, 0.95)) brightness(1.4)',
+                          opacity: 0.8,
+                          zIndex: 4,
+                          top: 0,
+                          left: 0,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  // Einfaches Logo für alle anderen Effekte
+                  <img
+                    src={settings.logoUrl}
+                    alt="Logo Overlay"
+                    className={`max-w-[70vw] max-h-[70vh] object-contain ${
+                      logoEffect === "pulseGlow"
+                        ? "animate-logo-glow-pulse"
+                        : logoEffect === "wobble"
+                        ? "animate-logo-wobble"
+                        : "animate-zoom-in"
+                    }`}
+                    style={{
+                      animationDuration: `${settings.logoAnimationSeconds ?? 1.8}s`,
+                      animationTimingFunction:
+                        settings.logoEasing === "linear"
+                          ? "linear"
+                          : settings.logoEasing === "easeIn"
+                          ? "cubic-bezier(0.5, 0, 1, 1)"
+                          : settings.logoEasing === "easeOut"
+                          ? "cubic-bezier(0, 0, 0.25, 1)"
+                          : "cubic-bezier(0.42, 0, 0.58, 1)",
+                      filter: baseGlowFilter,
+                    }}
+                  />
+                )}
               </div>
             )}
           </div>
