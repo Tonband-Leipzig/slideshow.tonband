@@ -53,6 +53,7 @@ interface SlideshowSettings {
   cornerLogoEnabled?: boolean;
   cornerLogoPosition?: "bottom-right" | "bottom-left" | "top-right" | "top-left";
   cornerLogoSizePercent?: number;
+  logoList?: { url: string; enabled?: boolean }[];
 }
 
 const Settings = () => {
@@ -145,7 +146,20 @@ const Settings = () => {
       const base = ((import.meta as any).env?.VITE_SERVER_BASE_URL as string | undefined)?.replace(/\/$/, "") ?? "";
       const url = base + "/Slideshow/save-settings.php";
 
-      const payload: SlideshowSettings = { ...settings, imageUrl: trimmedUrl };
+      // Logo-Liste: beim Speichern logoUrl mit erstem aktiven Eintrag synchron halten (für Kompatibilität)
+      let logoUrl = settings.logoUrl ?? "";
+      if (settings.logoList && settings.logoList.length > 0) {
+        const firstActive = settings.logoList.find((l) => (l.enabled ?? true) && (l.url ?? "").trim().length > 0);
+        if (firstActive) {
+          logoUrl = firstActive.url.trim();
+        }
+      }
+
+      const payload: SlideshowSettings = {
+        ...settings,
+        imageUrl: trimmedUrl,
+        logoUrl,
+      };
 
       const res = await fetch(url, {
         method: "POST",
@@ -435,17 +449,94 @@ const Settings = () => {
               {showLogoCard && (
                 <>
                   <div className="space-y-2">
-                    <Label htmlFor="logoUrl" className="text-sm font-medium">
-                      Logo-URL
+                    <Label className="text-sm font-medium">
+                      Logo-URLs
                     </Label>
-                    <Input
-                      id="logoUrl"
-                      type="url"
-                      placeholder="https://example.com/logo.png"
-                      value={settings.logoUrl ?? ""}
-                      onChange={(e) => setSettings({ ...settings, logoUrl: e.target.value })}
-                      className="bg-background border-border"
-                    />
+                    <p className="text-xs text-muted-foreground">
+                      Du kannst mehrere Logos definieren. Bei jeder Einblendung wird das nächste aktive Logo angezeigt.
+                    </p>
+                    <div className="space-y-2">
+                      {(settings.logoList && settings.logoList.length > 0
+                        ? settings.logoList
+                        : (settings.logoUrl
+                            ? [{ url: settings.logoUrl, enabled: true }]
+                            : [{ url: "", enabled: true }]
+                          )
+                      ).map((entry, index) => (
+                        <div key={index} className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={entry.enabled ?? true}
+                            onChange={(e) => {
+                              const next = (settings.logoList && settings.logoList.length > 0
+                                ? [...settings.logoList]
+                                : (settings.logoUrl
+                                    ? [{ url: settings.logoUrl, enabled: true }]
+                                    : [{ url: "", enabled: true }]
+                                  )
+                              );
+                              next[index] = { ...next[index], enabled: e.target.checked };
+                              setSettings({ ...settings, logoList: next });
+                            }}
+                            className="h-4 w-4"
+                          />
+                          <Input
+                            type="url"
+                            placeholder="https://example.com/logo.png"
+                            value={entry.url ?? ""}
+                            onChange={(e) => {
+                              const next = (settings.logoList && settings.logoList.length > 0
+                                ? [...settings.logoList]
+                                : (settings.logoUrl
+                                    ? [{ url: settings.logoUrl, enabled: true }]
+                                    : [{ url: "", enabled: true }]
+                                  )
+                              );
+                              next[index] = { ...next[index], url: e.target.value };
+                              setSettings({ ...settings, logoList: next });
+                            }}
+                            className="bg-background border-border flex-1"
+                          />
+                          {index > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const base = (settings.logoList && settings.logoList.length > 0
+                                  ? [...settings.logoList]
+                                  : (settings.logoUrl
+                                      ? [{ url: settings.logoUrl, enabled: true }]
+                                      : [{ url: "", enabled: true }]
+                                    )
+                                );
+                                base.splice(index, 1);
+                                setSettings({ ...settings, logoList: base });
+                              }}
+                              className="text-xs text-muted-foreground hover:text-destructive px-2 py-1 border border-border rounded-md"
+                            >
+                              Entfernen
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const base = (settings.logoList && settings.logoList.length > 0
+                            ? [...settings.logoList]
+                            : (settings.logoUrl
+                                ? [{ url: settings.logoUrl, enabled: true }]
+                                : []
+                              )
+                          );
+                          base.push({ url: "", enabled: true });
+                          setSettings({ ...settings, logoList: base });
+                        }}
+                        className="inline-flex items-center gap-2 text-xs px-2 py-1 rounded-md border border-dashed border-border hover:border-primary/60 hover:text-primary transition-colors"
+                      >
+                        <Plus className="h-3 w-3" />
+                        Weiteres Logo hinzufügen
+                      </button>
+                    </div>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="logoOverlayBackgroundUrl" className="text-sm font-medium">

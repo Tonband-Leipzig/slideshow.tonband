@@ -49,6 +49,7 @@ interface SlideshowSettings {
   cornerLogoEnabled?: boolean;
   cornerLogoPosition?: "bottom-right" | "bottom-left" | "top-right" | "top-left";
   cornerLogoSizePercent?: number;
+  logoList?: { url: string; enabled?: boolean }[];
 }
 
 const parseHexColor = (hex: string): { r: number; g: number; b: number } | null => {
@@ -80,6 +81,7 @@ const Slideshow = () => {
   const [natural, setNatural] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [showLogoOverlay, setShowLogoOverlay] = useState(false);
   const [hideImages, setHideImages] = useState(false);
+  const [currentLogoIndex, setCurrentLogoIndex] = useState(0);
   const [settings, setSettings] = useState<SlideshowSettings>({
     imageUrl: "",
     speed: 5,
@@ -88,6 +90,7 @@ const Slideshow = () => {
     noUpscale: false,
     effectDuration: 0.8
   });
+  const [logoVisible, setLogoVisible] = useState(true);
 
   // Performance-Tuning Konstanten
   const MAX_MARQUEE_IMAGES = 80; // harte Obergrenze für DOM/Animation
@@ -166,6 +169,35 @@ const Slideshow = () => {
 
   const overlayVisible = logoAlwaysVisible || showLogoOverlay;
 
+  // Aktive Logos für Overlay ermitteln (aus Liste oder Single-URL)
+  const rawLogoList = (settings as any).logoList as { url: string; enabled?: boolean }[] | undefined;
+  const activeLogos = (rawLogoList && Array.isArray(rawLogoList) && rawLogoList.length > 0
+    ? rawLogoList
+    : (settings.logoUrl
+        ? [{ url: settings.logoUrl, enabled: true }]
+        : []
+      )
+  ).filter((entry) => (entry.enabled ?? true) && (entry.url ?? "").trim().length > 0);
+
+  const currentLogoUrl =
+    activeLogos.length > 0
+      ? activeLogos[currentLogoIndex % activeLogos.length]?.url
+      : settings.logoUrl;
+
+  // Sanftes Einfaden beim Wechsel des Logos (auch im Dauer-Modus)
+  useEffect(() => {
+    if (!currentLogoUrl) return;
+    // Kurz auf 0 setzen und dann wieder auf 1, damit die CSS-Transition greift
+    setLogoVisible(false);
+    const timeoutId = window.setTimeout(() => {
+      setLogoVisible(true);
+    }, 30);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [currentLogoUrl, currentLogoIndex]);
+
   // Default URLs: prefer ENV, otherwise fixed fallback
   const DEFAULT_ENV_MANIFEST = (import.meta as any).env?.VITE_UPLOADS_PUBLIC_BASE
     ? `${((import.meta as any).env.VITE_UPLOADS_PUBLIC_BASE as string).replace(/\/$/, "")}/manifest.json`
@@ -220,12 +252,28 @@ const Slideshow = () => {
 
   // Logo-Overlay Timer
   useEffect(() => {
-    if (!settings.logoUrl) return;
+    // keine Logos vorhanden → Overlay aus
+    if (!settings.logoUrl && activeLogos.length === 0) return;
 
-    // Wenn dauerhaft sichtbar, kein Timer/Intervall – einfach immer anzeigen
+    const baseDurationMs = (settings.logoDurationSeconds && settings.logoDurationSeconds > 0
+      ? settings.logoDurationSeconds
+      : 8) * 1000;
+
+    // Dauerhaft sichtbares Overlay: zeigen und Logos im Loop wechseln
     if ((settings as any).logoAlwaysVisible) {
       setShowLogoOverlay(true);
-      return;
+
+      if (activeLogos.length <= 1) {
+        return;
+      }
+
+      const loopId = window.setInterval(() => {
+        setCurrentLogoIndex((prev) => (prev + 1) % activeLogos.length);
+      }, baseDurationMs);
+
+      return () => {
+        window.clearInterval(loopId);
+      };
     }
 
     const minutes = settings.logoIntervalMinutes && settings.logoIntervalMinutes > 0
@@ -233,13 +281,15 @@ const Slideshow = () => {
       : 5;
 
     const intervalMs = minutes * 60 * 1000;
-    const overlayDurationMs = (settings.logoDurationSeconds && settings.logoDurationSeconds > 0
-      ? settings.logoDurationSeconds
-      : 8) * 1000;
+    const overlayDurationMs = baseDurationMs;
 
     let overlayTimeout: number | undefined;
 
     const triggerOverlay = () => {
+      // Beim Start der Overlay-Phase auf das nächste Logo springen (falls mehrere)
+      if (activeLogos.length > 1) {
+        setCurrentLogoIndex((prev) => (prev + 1) % activeLogos.length);
+      }
       setShowLogoOverlay(true);
       overlayTimeout = window.setTimeout(() => {
         setShowLogoOverlay(false);
@@ -254,7 +304,15 @@ const Slideshow = () => {
       window.clearInterval(intervalId);
       if (overlayTimeout) window.clearTimeout(overlayTimeout);
     };
-  }, [settings.logoUrl, settings.logoIntervalMinutes, (settings as any).logoDurationSeconds, (settings as any).logoAlwaysVisible]);
+  }, [
+    settings.logoUrl,
+    settings.logoIntervalMinutes,
+    (settings as any).logoDurationSeconds,
+    (settings as any).logoAlwaysVisible,
+    // Liste beeinflusst Logos; bei Änderung Timer/Effekte neu aufsetzen
+    JSON.stringify((settings as any).logoList ?? []),
+    activeLogos.length,
+  ]);
 
   // Marquee: Preload größerer Batches, aber begrenzt
   useEffect(() => {
@@ -750,7 +808,7 @@ const Slideshow = () => {
               />
             )}
             {/* Logo-Overlay über der Slideshow */}
-            {settings.logoUrl && (
+            {currentLogoUrl && (
               <div
                 className="absolute inset-0 z-30 flex items-center justify-center overflow-hidden"
                 style={{
@@ -770,11 +828,22 @@ const Slideshow = () => {
                 )}
                 {logoEffect === "glitch" ? (
                   // Mehrschichtiges Glitch-Rendering mit extra Padding gegen Clipping
-                  <div className="relative" style={{ width: '90vw', height: '90vh', padding: '8vh 8vw', overflow: 'visible' }}>
+                  <div
+                    className="relative"
+                    style={{
+                      width: '90vw',
+                      height: '90vh',
+                      padding: '8vh 8vw',
+                      overflow: 'visible',
+                      opacity: logoVisible ? 1 : 0,
+                      transition: `opacity ${settings.logoAnimationSeconds ?? 1.8}s ease-in-out`,
+                    }}
+                  >
                     <div className="relative w-full h-full" style={{ overflow: 'visible' }}>
                       {/* Basis-Logo (weiß, leichtes Jitter) */}
                       <img
-                        src={settings.logoUrl}
+                        key={`logo-glitch-base-${currentLogoIndex}`}
+                        src={currentLogoUrl}
                         alt="Logo Base"
                         className="absolute w-full h-full object-contain animate-logo-glitch-base"
                         style={{
@@ -786,7 +855,7 @@ const Slideshow = () => {
                       />
                       {/* Türkis-Ebene (Cyan-Kanal) */}
                       <img
-                        src={settings.logoUrl}
+                        src={currentLogoUrl}
                         alt=""
                         aria-hidden="true"
                         className="absolute w-full h-full object-contain animate-logo-glitch-cyan"
@@ -800,7 +869,7 @@ const Slideshow = () => {
                       />
                       {/* Pink-Ebene (Magenta-Kanal) */}
                       <img
-                        src={settings.logoUrl}
+                        src={currentLogoUrl}
                         alt=""
                         aria-hidden="true"
                         className="absolute w-full h-full object-contain animate-logo-glitch-magenta"
@@ -814,7 +883,7 @@ const Slideshow = () => {
                       />
                       {/* Gelb-Ebene (Yellow-Kanal) */}
                       <img
-                        src={settings.logoUrl}
+                        src={currentLogoUrl}
                         alt=""
                         aria-hidden="true"
                         className="absolute w-full h-full object-contain animate-logo-glitch-yellow"
@@ -831,7 +900,8 @@ const Slideshow = () => {
                 ) : (
                   // Einfaches Logo für alle anderen Effekte
                   <img
-                    src={settings.logoUrl}
+                    key={`logo-main-${currentLogoIndex}`}
+                    src={currentLogoUrl}
                     alt="Logo Overlay"
                     className={`max-w-[70vw] max-h-[70vh] object-contain ${
                       logoEffect === "pulseGlow"
@@ -851,6 +921,8 @@ const Slideshow = () => {
                           ? "cubic-bezier(0, 0, 0.25, 1)"
                           : "cubic-bezier(0.42, 0, 0.58, 1)",
                       filter: baseGlowFilter,
+                      opacity: logoVisible ? 1 : 0,
+                      transition: `opacity ${settings.logoAnimationSeconds ?? 1.8}s ease-in-out`,
                     }}
                   />
                 )}
