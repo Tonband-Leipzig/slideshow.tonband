@@ -45,6 +45,10 @@ interface SlideshowSettings {
   logoGlowStrength?: number; // 0-100, Intensität des Glühens
   logoGlowColor?: string; // Hex-Farbe für Glow
   logoGlowRadius?: number; // 0-100, Größe/Radius des Glühens
+  logoAlwaysVisible?: boolean;
+  logoOverlayBackgroundUrl?: string;
+  logoOverlayBackgroundEnabled?: boolean;
+  showCornerLogo?: boolean;
 }
 
 const Settings = () => {
@@ -73,6 +77,10 @@ const Settings = () => {
     logoGlowStrength: 80,
     logoGlowColor: "#ffffff",
     logoGlowRadius: 60,
+    logoAlwaysVisible: false,
+    logoOverlayBackgroundUrl: "",
+    logoOverlayBackgroundEnabled: true,
+    showCornerLogo: true,
   });
 
   const [showTransitionCard, setShowTransitionCard] = useState(false);
@@ -431,6 +439,38 @@ const Settings = () => {
                     />
                   </div>
                   <div className="space-y-2">
+                    <Label htmlFor="logoOverlayBackgroundUrl" className="text-sm font-medium">
+                      Hintergrund-URL (Overlay)
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Optionales Hintergrundbild, das hinter dem Overlay-Logo angezeigt wird.
+                    </p>
+                    <div className="flex flex-col gap-2">
+                      <Input
+                        id="logoOverlayBackgroundUrl"
+                        type="url"
+                        placeholder="https://example.com/background.jpg"
+                        value={settings.logoOverlayBackgroundUrl ?? ""}
+                        onChange={(e) => setSettings({ ...settings, logoOverlayBackgroundUrl: e.target.value })}
+                        className="bg-background border-border"
+                      />
+                      <label className="flex items-center gap-2 text-xs font-medium">
+                        <input
+                          type="checkbox"
+                          checked={settings.logoOverlayBackgroundEnabled ?? true}
+                          onChange={(ev) =>
+                            setSettings({
+                              ...settings,
+                              logoOverlayBackgroundEnabled: ev.target.checked,
+                            })
+                          }
+                          className="h-3.5 w-3.5"
+                        />
+                        <span>Hintergrundbild aktiv</span>
+                      </label>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
                     <Label htmlFor="logoInterval" className="text-sm font-medium">
                       Intervall
                     </Label>
@@ -518,7 +558,9 @@ const Settings = () => {
                       Sichtbarkeitsdauer
                     </Label>
                     <p className="text-xs text-muted-foreground">
-                      Logo bleibt ca. {settings.logoDurationSeconds ?? 8}s sichtbar.
+                      {settings.logoAlwaysVisible
+                        ? "Logo bleibt dauerhaft sichtbar."
+                        : `Logo bleibt ca. ${settings.logoDurationSeconds ?? 8}s sichtbar.`}
                     </p>
                     <Slider
                       id="logoDuration"
@@ -528,10 +570,27 @@ const Settings = () => {
                       value={[settings.logoDurationSeconds ?? 8]}
                       onValueChange={(v) => setSettings({ ...settings, logoDurationSeconds: v[0] })}
                       className="py-2"
+                      disabled={!!settings.logoAlwaysVisible}
                     />
-                    <div className="flex justify-between text-xs text-muted-foreground">
-                      <span>2s</span>
-                      <span>60s</span>
+                    <div className="flex justify-between items-center text-xs text-muted-foreground gap-4">
+                      <div className="flex justify-between flex-1">
+                        <span>2s</span>
+                        <span>60s</span>
+                      </div>
+                      <label className="flex items-center gap-2 whitespace-nowrap">
+                        <input
+                          type="checkbox"
+                          checked={!!settings.logoAlwaysVisible}
+                          onChange={(e) =>
+                            setSettings({
+                              ...settings,
+                              logoAlwaysVisible: e.target.checked,
+                            })
+                          }
+                          className="h-3.5 w-3.5"
+                        />
+                        <span>Dauerhaft sichtbar</span>
+                      </label>
                     </div>
                   </div>
                   <div className="space-y-2">
@@ -763,11 +822,23 @@ const Settings = () => {
                           />
                         )
                       ) : (
-                        <span className="text-xs text-muted-foreground">
-                          Noch kein Logo gesetzt
-                        </span>
+                        <span className="text-xs text-muted-foreground">Bitte eine Logo-URL eintragen, um eine Vorschau zu sehen.</span>
                       )}
                     </div>
+                  </div>
+                  <div className="pt-2">
+                    <label className="flex items-center gap-2 text-sm font-medium">
+                      <input
+                        type="checkbox"
+                        checked={settings.showCornerLogo ?? true}
+                        onChange={(e) => setSettings({ ...settings, showCornerLogo: e.target.checked })}
+                        className="h-4 w-4"
+                      />
+                      <span>Kleines Logo unten rechts anzeigen</span>
+                    </label>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Steuert das kleine ton.band Logo unten rechts in der Slideshow.
+                    </p>
                   </div>
                 </>
               )}

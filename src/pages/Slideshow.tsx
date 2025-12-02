@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Settings, Pause, Play } from "lucide-react";
+import { Settings, Pause, Play, EyeOff, Image as ImageIcon } from "lucide-react";
 import { toast } from "sonner";
 
 type TransitionEffect =
@@ -41,6 +41,10 @@ interface SlideshowSettings {
   logoGlowStrength?: number;
   logoGlowColor?: string;
   logoGlowRadius?: number;
+  logoAlwaysVisible?: boolean;
+  logoOverlayBackgroundUrl?: string;
+  logoOverlayBackgroundEnabled?: boolean;
+  showCornerLogo?: boolean;
 }
 
 const parseHexColor = (hex: string): { r: number; g: number; b: number } | null => {
@@ -71,6 +75,7 @@ const Slideshow = () => {
   const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: window.innerWidth, h: window.innerHeight });
   const [natural, setNatural] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [showLogoOverlay, setShowLogoOverlay] = useState(false);
+  const [hideImages, setHideImages] = useState(false);
   const [settings, setSettings] = useState<SlideshowSettings>({
     imageUrl: "",
     speed: 5,
@@ -189,6 +194,12 @@ const Slideshow = () => {
   useEffect(() => {
     if (!settings.logoUrl) return;
 
+    // Wenn dauerhaft sichtbar, kein Timer/Intervall – einfach immer anzeigen
+    if ((settings as any).logoAlwaysVisible) {
+      setShowLogoOverlay(true);
+      return;
+    }
+
     const minutes = settings.logoIntervalMinutes && settings.logoIntervalMinutes > 0
       ? settings.logoIntervalMinutes
       : 5;
@@ -215,7 +226,7 @@ const Slideshow = () => {
       window.clearInterval(intervalId);
       if (overlayTimeout) window.clearTimeout(overlayTimeout);
     };
-  }, [settings.logoUrl, settings.logoIntervalMinutes]);
+  }, [settings.logoUrl, settings.logoIntervalMinutes, (settings as any).logoDurationSeconds, (settings as any).logoAlwaysVisible]);
 
   // Marquee: Preload größerer Batches, aber begrenzt
   useEffect(() => {
@@ -552,6 +563,18 @@ const Slideshow = () => {
               )}
             </Button>
             <Button
+              onClick={() => setHideImages((v) => !v)}
+              size="icon"
+              variant="secondary"
+              className="pointer-events-auto backdrop-blur-sm bg-card/50 border border-border hover:bg-card/70 opacity-0 hover:opacity-100 transition-opacity duration-300"
+            >
+              {hideImages ? (
+                <ImageIcon className="h-4 w-4" />
+              ) : (
+                <EyeOff className="h-4 w-4" />
+              )}
+            </Button>
+            <Button
               onClick={() => navigate("/settings")}
               size="icon"
               variant="secondary"
@@ -567,11 +590,13 @@ const Slideshow = () => {
     (settings as any).marqueeEnabled ? (
       <div className="relative w-full h-screen overflow-hidden bg-black">
         {/* Logo unten rechts */}
-        <img
-          src="/Logo_ton.band_weiss.png"
-          alt="ton.band"
-          className="absolute bottom-8 right-8 h-36 opacity-80 z-10"
-        />
+        {(settings as any).showCornerLogo !== false && (
+          <img
+            src="/Logo_ton.band_weiss.png"
+            alt="ton.band"
+            className="absolute bottom-8 right-8 h-36 opacity-80 z-10"
+          />
+        )}
         {/* Marquee Layout: vertikal (Spalten) oder horizontal (Zeilen) */}
         {((settings as any).marqueeDirection ?? 'vertical') === 'vertical' ? (
           <div className="absolute inset-0 flex items-stretch justify-center gap-8 px-8 marquee-column">
@@ -655,12 +680,14 @@ const Slideshow = () => {
       ) : (
         <div className="relative w-full h-screen flex items-center justify-center overflow-hidden bg-black">
           {/* Logo unten rechts (statisches Branding) */}
-          <img
-            src="/Logo_ton.band_weiss.png"
-            alt="ton.band"
-            className="absolute bottom-8 right-8 h-36 opacity-80 z-10"
-          />
-          {(settings as any).bgBlurFill && (
+          {(settings as any).showCornerLogo !== false && (
+            <img
+              src="/Logo_ton.band_weiss.png"
+              alt="ton.band"
+              className="absolute bottom-8 right-8 h-36 opacity-80 z-10"
+            />
+          )}
+          {(settings as any).bgBlurFill && !hideImages && (
             <img
               src={images[currentIndex]}
               alt=""
@@ -669,7 +696,7 @@ const Slideshow = () => {
             />
           )}
           {/* Vorheriges Bild (blendet aus) */}
-          {prevIndex !== null && prevIndex !== currentIndex && (
+          {prevIndex !== null && prevIndex !== currentIndex && !hideImages && (
               <img
                 key={`prev-${prevIndex}`}
                 src={images[prevIndex]}
@@ -679,21 +706,23 @@ const Slideshow = () => {
               />
             )}
             {/* Aktuelles Bild (blendet ein) */}
-            <img
-              key={currentIndex}
-              src={images[currentIndex]}
-              alt={`Slide ${currentIndex + 1}`}
-              className={`absolute inset-0 ${getFitClass()} ${getAnimationClass()}`}
-              style={{ animationDuration: `${(settings as any).effectDuration ?? 0.8}s`, zIndex: 2 }}
-              onLoad={(e) => {
-                const img = e.currentTarget as HTMLImageElement;
-                setNatural({ w: img.naturalWidth, h: img.naturalHeight });
-              }}
-            />
+            {!hideImages && (
+              <img
+                key={currentIndex}
+                src={images[currentIndex]}
+                alt={`Slide ${currentIndex + 1}`}
+                className={`absolute inset-0 ${getFitClass()} ${getAnimationClass()}`}
+                style={{ animationDuration: `${(settings as any).effectDuration ?? 0.8}s`, zIndex: 2 }}
+                onLoad={(e) => {
+                  const img = e.currentTarget as HTMLImageElement;
+                  setNatural({ w: img.naturalWidth, h: img.naturalHeight });
+                }}
+              />
+            )}
             {/* Logo-Overlay über der Slideshow */}
             {settings.logoUrl && (
               <div
-                className="absolute inset-0 z-30 flex items-center justify-center"
+                className="absolute inset-0 z-30 flex items-center justify-center overflow-hidden"
                 style={{
                   backgroundColor: `rgba(0,0,0,${Math.max(0, Math.min(100, settings.logoBackgroundOpacity ?? 95)) / 100})`,
                   opacity: showLogoOverlay ? 1 : 0,
@@ -701,6 +730,14 @@ const Slideshow = () => {
                   pointerEvents: showLogoOverlay ? "auto" : "none",
                 }}
               >
+                {settings.logoOverlayBackgroundUrl && (settings as any).logoOverlayBackgroundEnabled !== false && (
+                  <img
+                    src={settings.logoOverlayBackgroundUrl}
+                    alt="Logo Overlay Hintergrund"
+                    className="absolute inset-0 w-full h-full object-cover"
+                    style={{ zIndex: 0, opacity: 0.8 }}
+                  />
+                )}
                 {logoEffect === "glitch" ? (
                   // Mehrschichtiges Glitch-Rendering mit extra Padding gegen Clipping
                   <div className="relative" style={{ width: '90vw', height: '90vh', padding: '8vh 8vw', overflow: 'visible' }}>
