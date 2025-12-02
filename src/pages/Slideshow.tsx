@@ -45,6 +45,10 @@ interface SlideshowSettings {
   logoOverlayBackgroundUrl?: string;
   logoOverlayBackgroundEnabled?: boolean;
   showCornerLogo?: boolean;
+  cornerLogoUrl?: string;
+  cornerLogoEnabled?: boolean;
+  cornerLogoPosition?: "bottom-right" | "bottom-left" | "top-right" | "top-left";
+  cornerLogoSizePercent?: number;
 }
 
 const parseHexColor = (hex: string): { r: number; g: number; b: number } | null => {
@@ -137,6 +141,30 @@ const Slideshow = () => {
     const h = baseVh + (variant - 1.5) * stepVh; // symmetrisch um base
     return clamp(h, 6, 60);
   };
+
+  const logoAlwaysVisible = !!(settings as any).logoAlwaysVisible;
+
+  // Kleines Logo unten rechts: neue Settings mit Fallback auf alte Werte
+  const effectiveCornerLogoEnabled =
+    (settings as any).cornerLogoEnabled ?? (settings as any).showCornerLogo ?? true;
+  const effectiveCornerLogoUrl =
+    (settings as any).cornerLogoUrl && String((settings as any).cornerLogoUrl).trim().length > 0
+      ? String((settings as any).cornerLogoUrl)
+      : "/Logo_ton.band_weiss.png";
+  const cornerLogoPosition = (settings as any).cornerLogoPosition ?? "bottom-right";
+  const cornerLogoSizePercent = clamp(Number((settings as any).cornerLogoSizePercent ?? 100), 40, 200);
+  const cornerLogoBaseHeightRem = 9; // entspricht ca. h-36
+  const cornerLogoHeightRem = (cornerLogoBaseHeightRem * cornerLogoSizePercent) / 100;
+  const cornerLogoPositionClass =
+    cornerLogoPosition === "top-left"
+      ? "top-8 left-8"
+      : cornerLogoPosition === "top-right"
+      ? "top-8 right-8"
+      : cornerLogoPosition === "bottom-left"
+      ? "bottom-8 left-8"
+      : "bottom-8 right-8";
+
+  const overlayVisible = logoAlwaysVisible || showLogoOverlay;
 
   // Default URLs: prefer ENV, otherwise fixed fallback
   const DEFAULT_ENV_MANIFEST = (import.meta as any).env?.VITE_UPLOADS_PUBLIC_BASE
@@ -590,11 +618,12 @@ const Slideshow = () => {
     (settings as any).marqueeEnabled ? (
       <div className="relative w-full h-screen overflow-hidden bg-black">
         {/* Logo unten rechts */}
-        {(settings as any).showCornerLogo !== false && (
+        {effectiveCornerLogoEnabled && (
           <img
-            src="/Logo_ton.band_weiss.png"
+            src={effectiveCornerLogoUrl}
             alt="ton.band"
-            className="absolute bottom-8 right-8 h-36 opacity-80 z-10"
+            className={`absolute opacity-80 z-10 ${cornerLogoPositionClass}`}
+            style={{ height: `${cornerLogoHeightRem}rem` }}
           />
         )}
         {/* Marquee Layout: vertikal (Spalten) oder horizontal (Zeilen) */}
@@ -680,14 +709,15 @@ const Slideshow = () => {
       ) : (
         <div className="relative w-full h-screen flex items-center justify-center overflow-hidden bg-black">
           {/* Logo unten rechts (statisches Branding) */}
-          {(settings as any).showCornerLogo !== false && (
+          {effectiveCornerLogoEnabled && (
             <img
-              src="/Logo_ton.band_weiss.png"
+              src={effectiveCornerLogoUrl}
               alt="ton.band"
-              className="absolute bottom-8 right-8 h-36 opacity-80 z-10"
+              className={`absolute opacity-80 z-10 ${cornerLogoPositionClass}`}
+              style={{ height: `${cornerLogoHeightRem}rem` }}
             />
           )}
-          {(settings as any).bgBlurFill && !hideImages && (
+          {(settings as any).bgBlurFill && !hideImages && !overlayVisible && (
             <img
               src={images[currentIndex]}
               alt=""
@@ -696,7 +726,7 @@ const Slideshow = () => {
             />
           )}
           {/* Vorheriges Bild (blendet aus) */}
-          {prevIndex !== null && prevIndex !== currentIndex && !hideImages && (
+          {prevIndex !== null && prevIndex !== currentIndex && !hideImages && !overlayVisible && (
               <img
                 key={`prev-${prevIndex}`}
                 src={images[prevIndex]}
@@ -706,7 +736,7 @@ const Slideshow = () => {
               />
             )}
             {/* Aktuelles Bild (blendet ein) */}
-            {!hideImages && (
+            {!hideImages && !overlayVisible && (
               <img
                 key={currentIndex}
                 src={images[currentIndex]}
@@ -725,9 +755,9 @@ const Slideshow = () => {
                 className="absolute inset-0 z-30 flex items-center justify-center overflow-hidden"
                 style={{
                   backgroundColor: `rgba(0,0,0,${Math.max(0, Math.min(100, settings.logoBackgroundOpacity ?? 95)) / 100})`,
-                  opacity: showLogoOverlay ? 1 : 0,
+                  opacity: overlayVisible ? 1 : 0,
                   transition: `opacity ${(settings.logoAnimationSeconds ?? 1.8)}s ease-out`,
-                  pointerEvents: showLogoOverlay ? "auto" : "none",
+                  pointerEvents: overlayVisible ? "auto" : "none",
                 }}
               >
                 {settings.logoOverlayBackgroundUrl && (settings as any).logoOverlayBackgroundEnabled !== false && (

@@ -49,6 +49,10 @@ interface SlideshowSettings {
   logoOverlayBackgroundUrl?: string;
   logoOverlayBackgroundEnabled?: boolean;
   showCornerLogo?: boolean;
+  cornerLogoUrl?: string;
+  cornerLogoEnabled?: boolean;
+  cornerLogoPosition?: "bottom-right" | "bottom-left" | "top-right" | "top-left";
+  cornerLogoSizePercent?: number;
 }
 
 const Settings = () => {
@@ -81,12 +85,17 @@ const Settings = () => {
     logoOverlayBackgroundUrl: "",
     logoOverlayBackgroundEnabled: true,
     showCornerLogo: true,
+    cornerLogoUrl: "/Logo_ton.band_weiss.png",
+    cornerLogoEnabled: true,
+    cornerLogoPosition: "bottom-right",
+    cornerLogoSizePercent: 100,
   });
 
   const [showTransitionCard, setShowTransitionCard] = useState(false);
   const [showMarqueeCard, setShowMarqueeCard] = useState(false);
   const [showLogoCard, setShowLogoCard] = useState(false);
   const [showFillWindowCard, setShowFillWindowCard] = useState(false);
+  const [showCornerLogoCard, setShowCornerLogoCard] = useState(false);
 
   const previewGlowStrength = Math.max(0, Math.min(100, settings.logoGlowStrength ?? 80));
   const previewGlowRadius = Math.max(0, Math.min(100, settings.logoGlowRadius ?? 60));
@@ -753,7 +762,6 @@ const Settings = () => {
                     <div className="relative w-full h-40 rounded-lg border border-dashed border-border bg-black flex items-center justify-center overflow-hidden">
                       {settings.logoUrl ? (
                         previewLogoEffect === "glitch" ? (
-                          // Mehrschichtiges Glitch in Vorschau mit extra Padding
                           <div className="relative" style={{ width: '100%', height: '100%', padding: '15px', overflow: 'visible' }}>
                             <div className="relative w-full h-full" style={{ overflow: 'visible' }}>
                               <img
@@ -826,19 +834,128 @@ const Settings = () => {
                       )}
                     </div>
                   </div>
-                  <div className="pt-2">
+                </>
+              )}
+            </div>
+          </Card>
+
+          {/* Kleines Logo unten rechts */}
+          <Card className="p-6 border-border bg-card backdrop-blur-sm">
+            <div className="space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="flex-1">
+                  <Label className="text-lg font-semibold">Kleines Logo unten rechts</Label>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Konfiguriere das kleine Branding-Logo in einer Ecke des Bildschirms.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label={showCornerLogoCard ? "Bereich einklappen" : "Bereich ausklappen"}
+                  aria-expanded={showCornerLogoCard}
+                  onClick={() => setShowCornerLogoCard((v) => !v)}
+                  className="h-8 w-8 inline-flex items-center justify-center rounded-full border border-border bg-background hover:bg-accent transition-colors"
+                >
+                  {showCornerLogoCard ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                </button>
+              </div>
+              {showCornerLogoCard && (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="cornerLogoUrl" className="text-sm font-medium">
+                      Logo-URL (Ecken-Logo)
+                    </Label>
+                    <Input
+                      id="cornerLogoUrl"
+                      type="url"
+                      placeholder="https://example.com/corner-logo.png"
+                      value={settings.cornerLogoUrl ?? ""}
+                      onChange={(e) => setSettings({ ...settings, cornerLogoUrl: e.target.value })}
+                      className="bg-background border-border"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Wenn leer, wird das Standard-Logo verwendet.
+                    </p>
+                  </div>
+                  <div className="pt-1">
                     <label className="flex items-center gap-2 text-sm font-medium">
                       <input
                         type="checkbox"
-                        checked={settings.showCornerLogo ?? true}
-                        onChange={(e) => setSettings({ ...settings, showCornerLogo: e.target.checked })}
+                        checked={settings.cornerLogoEnabled ?? true}
+                        onChange={(e) => setSettings({ ...settings, cornerLogoEnabled: e.target.checked })}
                         className="h-4 w-4"
                       />
-                      <span>Kleines Logo unten rechts anzeigen</span>
+                      <span>Kleines Logo anzeigen</span>
                     </label>
                     <p className="text-xs text-muted-foreground mt-1">
-                      Steuert das kleine ton.band Logo unten rechts in der Slideshow.
+                      Schaltet das kleine Logo in der gewählten Ecke ein oder aus.
                     </p>
+                  </div>
+                  <div className="space-y-2 pt-2">
+                    <Label className="text-sm font-medium">Position</Label>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setSettings({ ...settings, cornerLogoPosition: "top-left" })}
+                        className={`px-3 py-2 rounded-md border text-left ${
+                          (settings.cornerLogoPosition ?? "bottom-right") === "top-left"
+                            ? "border-primary bg-primary/10 shadow-glow"
+                            : "border-border bg-background hover:border-primary/50"
+                        }`}
+                      >
+                        Oben links
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettings({ ...settings, cornerLogoPosition: "top-right" })}
+                        className={`px-3 py-2 rounded-md border text-left ${
+                          (settings.cornerLogoPosition ?? "bottom-right") === "top-right"
+                            ? "border-primary bg-primary/10 shadow-glow"
+                            : "border-border bg-background hover:border-primary/50"
+                        }`}
+                      >
+                        Oben rechts
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettings({ ...settings, cornerLogoPosition: "bottom-left" })}
+                        className={`px-3 py-2 rounded-md border text-left ${
+                          (settings.cornerLogoPosition ?? "bottom-right") === "bottom-left"
+                            ? "border-primary bg-primary/10 shadow-glow"
+                            : "border-border bg-background hover:border-primary/50"
+                        }`}
+                      >
+                        Unten links
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSettings({ ...settings, cornerLogoPosition: "bottom-right" })}
+                        className={`px-3 py-2 rounded-md border text-left ${
+                          (settings.cornerLogoPosition ?? "bottom-right") === "bottom-right"
+                            ? "border-primary bg-primary/10 shadow-glow"
+                            : "border-border bg-background hover:border-primary/50"
+                        }`}
+                      >
+                        Unten rechts
+                      </button>
+                    </div>
+                  </div>
+                  <div className="space-y-2 pt-2">
+                    <Label htmlFor="cornerLogoSize" className="text-sm font-medium">
+                      Größe: {(settings.cornerLogoSizePercent ?? 100)}%
+                    </Label>
+                    <Slider
+                      id="cornerLogoSize"
+                      min={40}
+                      max={160}
+                      step={5}
+                      value={[settings.cornerLogoSizePercent ?? 100]}
+                      onValueChange={(v) => setSettings({ ...settings, cornerLogoSizePercent: v[0] })}
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Kleiner (40%)</span>
+                      <span>Größer (160%)</span>
+                    </div>
                   </div>
                 </>
               )}
