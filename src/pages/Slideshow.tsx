@@ -649,15 +649,30 @@ const Slideshow = () => {
               )}
             </Button>
             <Button
-              onClick={() => setHideImages((v) => !v)}
+              onClick={() =>
+                setSettings((prev) => ({
+                  ...(prev as any),
+                  logoAlwaysVisible: !((prev as any).logoAlwaysVisible),
+                }))
+              }
               size="icon"
               variant="secondary"
-              className="pointer-events-auto backdrop-blur-sm bg-card/50 border border-border hover:bg-card/70 opacity-0 hover:opacity-100 transition-opacity duration-300"
+              className={
+                "pointer-events-auto backdrop-blur-sm bg-card/50 border border-border opacity-0 hover:opacity-100 transition-colors transition-opacity duration-300 " +
+                ((settings as any).logoAlwaysVisible
+                  ? "hover:bg-emerald-600/80 hover:border-emerald-500"
+                  : "hover:bg-red-600/80 hover:border-red-500")
+              }
+              title={
+                (settings as any).logoAlwaysVisible
+                  ? "Logo-Overlay dauerhaft sichtbar (aktiv). Klick zum Deaktivieren."
+                  : "Logo-Overlay zeitgesteuert (inaktiv). Klick für dauerhaft sichtbar."
+              }
             >
-              {hideImages ? (
-                <ImageIcon className="h-4 w-4" />
-              ) : (
+              {(settings as any).logoAlwaysVisible ? (
                 <EyeOff className="h-4 w-4" />
+              ) : (
+                <ImageIcon className="h-4 w-4" />
               )}
             </Button>
             <Button

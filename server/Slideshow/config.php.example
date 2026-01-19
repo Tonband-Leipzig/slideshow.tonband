@@ -5,11 +5,11 @@
  * Set the absolute filesystem path to your uploads directory.
  * IMPORTANT: This is a server filesystem path, NOT a URL.
  * Example (adjust to your hosting):
- *   /var/www/vhosts/tonbandleipzig.de/httpdocs/tonband/uploads
+ *   /var/www/vhosts/tonbandleipzig.de/httpdocs/tonband/server/uploads
  */
 
 // Absolute path to the uploads folder on the server
-$UPLOADS_FS_BASE = '/absolute/path/to/tonband/uploads';
+$UPLOADS_FS_BASE = '/absolute/path/to/tonband/server/uploads';
 
 /**
  * How to use:

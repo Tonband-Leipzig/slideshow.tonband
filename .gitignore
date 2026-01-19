@@ -10,7 +10,14 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
-*.local
+
+# Local env/config files
+.env
+.env.*
+!.env.example
+server/Slideshow/config.php
+server/Slideshow/whereami.php
+
 
 # Editor directories and files
 .vscode/*

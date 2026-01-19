@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => ({
         // If env is relative (starts with '/'), fall back to production host for dev proxy
         target: (process.env.VITE_UPLOADS_PUBLIC_BASE && !process.env.VITE_UPLOADS_PUBLIC_BASE.startsWith('/'))
           ? process.env.VITE_UPLOADS_PUBLIC_BASE
-          : "https://tonbandleipzig.de/tonband/uploads/",
+          : "https://tonbandleipzig.de/tonband/server/uploads/",
         changeOrigin: true,
         secure: false,
         rewrite: (path) => path.replace(/^\/uploads\//, ""),
