@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Settings, Pause, Play, EyeOff, Image as ImageIcon } from "lucide-react";
+import { Settings, Pause, Play, EyeOff, Image as ImageIcon, Maximize, Minimize } from "lucide-react";
 import { toast } from "sonner";
 
 type TransitionEffect =
@@ -91,6 +91,7 @@ const Slideshow = () => {
     effectDuration: 0.8
   });
   const [logoVisible, setLogoVisible] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Performance-Tuning Konstanten
   const MAX_MARQUEE_IMAGES = 80; // harte Obergrenze für DOM/Animation
@@ -143,6 +144,18 @@ const Slideshow = () => {
     const stepVh = baseVh * 0.22; // 22% Variation
     const h = baseVh + (variant - 1.5) * stepVh; // symmetrisch um base
     return clamp(h, 6, 60);
+  };
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // ignore
+    }
   };
 
   const logoAlwaysVisible = !!(settings as any).logoAlwaysVisible;
@@ -202,7 +215,7 @@ const Slideshow = () => {
   const DEFAULT_ENV_MANIFEST = (import.meta as any).env?.VITE_UPLOADS_PUBLIC_BASE
     ? `${((import.meta as any).env.VITE_UPLOADS_PUBLIC_BASE as string).replace(/\/$/, "")}/manifest.json`
     : "";
-  const DEFAULT_FALLBACK_URL = "https://tonbandleipzig.de/tonband/uploads/2025/Slideshow/";
+  const DEFAULT_FALLBACK_URL = "https://tonbandleipzig.de/tonband/server/uploads/2025/Slideshow/";
 
   useEffect(() => {
     const load = async () => {
@@ -248,6 +261,12 @@ const Slideshow = () => {
     const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
 
   // Logo-Overlay Timer
@@ -421,7 +440,9 @@ const Slideshow = () => {
         // Simple API: payload is an array of URLs for the given folder
         if (usesSimpleFolderApi) {
           if (Array.isArray(payload)) {
-            const imageUrls = payload.filter((u: any) => typeof u === 'string');
+            const imageUrls = payload
+              .filter((u: any) => typeof u === 'string')
+              .filter((u: string) => !u.toLowerCase().includes('/preview/'));
             const shuffled = imageUrls.sort(() => Math.random() - 0.5);
             setImages(shuffled);
             toast.success(`${shuffled.length} Bilder geladen`);
@@ -448,7 +469,7 @@ const Slideshow = () => {
               }
             }
           }
-          return urls;
+          return urls.filter((u) => !u.toLowerCase().includes('/preview/'));
         };
 
         if (parts.length >= 2) {
@@ -673,6 +694,19 @@ const Slideshow = () => {
                 <EyeOff className="h-4 w-4" />
               ) : (
                 <ImageIcon className="h-4 w-4" />
+              )}
+            </Button>
+            <Button
+              onClick={toggleFullscreen}
+              size="icon"
+              variant="secondary"
+              className="pointer-events-auto backdrop-blur-sm bg-card/50 border border-border hover:bg-card/70 opacity-0 hover:opacity-100 transition-opacity duration-300"
+              title={isFullscreen ? "Vollbild beenden" : "Vollbild"}
+            >
+              {isFullscreen ? (
+                <Minimize className="h-4 w-4" />
+              ) : (
+                <Maximize className="h-4 w-4" />
               )}
             </Button>
             <Button
