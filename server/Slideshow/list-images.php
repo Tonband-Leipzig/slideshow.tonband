@@ -47,7 +47,15 @@ if ($fsPath === false || !is_dir($fsPath)) {
 // Bilder rekursiv einsammeln (unterstützt Jahres-Ordner mit Unterordnern)
 $allowed = ['jpg','jpeg','png','gif','webp'];
 $files = [];
-$rii = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($fsPath, FilesystemIterator::SKIP_DOTS));
+$dirIt = new RecursiveDirectoryIterator($fsPath, FilesystemIterator::SKIP_DOTS);
+$filterIt = new RecursiveCallbackFilterIterator($dirIt, function ($current) {
+  $path = str_replace('\\', '/', $current->getPathname());
+  if (stripos($path, '/preview/') !== false) {
+    return false;
+  }
+  return true;
+});
+$rii = new RecursiveIteratorIterator($filterIt);
 foreach ($rii as $file) {
   if ($file->isFile()) {
     $ext = strtolower(pathinfo($file->getFilename(), PATHINFO_EXTENSION));

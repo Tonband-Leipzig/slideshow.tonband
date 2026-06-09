@@ -24,4 +24,27 @@ if ($content === false) {
     exit;
 }
 
+$data = json_decode($content, true);
+if (is_array($data)) {
+    if (isset($data['imageUrl']) && is_string($data['imageUrl'])) {
+        $u = $data['imageUrl'];
+        if (strpos($u, '/tonband/uploads/') !== false && strpos($u, '/tonband/server/uploads/') === false) {
+            $u = str_replace('/tonband/uploads/', '/tonband/server/uploads/', $u);
+        }
+
+        if (strpos($u, '/uploads/') !== false && strpos($u, '/server/uploads/') === false) {
+            $u = str_replace('/uploads/', '/server/uploads/', $u);
+        }
+
+        while (strpos($u, '/server/server/') !== false) {
+            $u = str_replace('/server/server/', '/server/', $u);
+        }
+
+        $data['imageUrl'] = $u;
+    }
+
+    echo json_encode($data, JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 echo $content;
